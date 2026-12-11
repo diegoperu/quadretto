@@ -119,15 +119,19 @@ def request_refresh(data_dir: Path, now: datetime) -> None:
 
 
 MINUTES_PER_DAY = 24 * 60
-# Colori delle calamite (classi CSS `m-<nome>`): un modulo prende il colore dalla sua posizione nell'elenco ordinato
-# dei moduli installati, così "photos" e "countdown" restano blu e rosso finché non se ne aggiunge uno prima.
+# Colori delle calamite (classi CSS `m-<nome>`). I moduli già in uso hanno un colore fisso, così aggiungerne uno nuovo non
+# cambia quelli che la famiglia conosce; gli altri prendono i colori restanti nell'ordine alfabetico dei moduli.
 MAGNET_COLOURS = ("red", "blue", "yellow", "green", "orange")
+FIXED_MAGNETS = {"countdown": "red", "photos": "blue", "weather": "yellow", "board": "green"}
 
 
 def magnet_colour(plugin_id: str, registry: PluginRegistry) -> str:
-    ids = sorted(registry.available())
-    position = ids.index(plugin_id) if plugin_id in ids else len(ids)
-    return MAGNET_COLOURS[position % len(MAGNET_COLOURS)]
+    if plugin_id in FIXED_MAGNETS:
+        return FIXED_MAGNETS[plugin_id]
+    spare = [colour for colour in MAGNET_COLOURS if colour not in FIXED_MAGNETS.values()] or list(MAGNET_COLOURS)
+    others = sorted(name for name in registry.available() if name not in FIXED_MAGNETS)
+    position = others.index(plugin_id) if plugin_id in others else len(others)
+    return spare[position % len(spare)]
 
 
 @dataclass(frozen=True)

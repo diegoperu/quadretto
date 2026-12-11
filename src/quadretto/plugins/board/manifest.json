@@ -1,0 +1,27 @@
+{
+  "id": "board",
+  "name": "Lavagna",
+  "version": "1.0.0",
+  "description": "Un messaggio per la famiglia: un titolo e un testo libero, grande quanto basta per riempire lo schermo.",
+  "photographic": false,
+  "settings": [
+    {"key": "title", "type": "string", "label": "Titolo (facoltativo)", "default": "Promemoria", "max_length": 40},
+    {"key": "text", "type": "text", "label": "Testo", "default": "Scrivi qui il messaggio.", "max_length": 400},
+    {
+      "key": "align",
+      "type": "choice",
+      "label": "Allineamento del testo",
+      "default": "centre",
+      "choices": ["centre", "left"],
+      "choice_labels": ["Al centro", "A sinistra"]
+    },
+    {
+      "key": "colour",
+      "type": "choice",
+      "label": "Colore del titolo",
+      "default": "blue",
+      "choices": ["red", "blue", "green", "orange", "black"],
+      "choice_labels": ["Rosso", "Blu", "Verde", "Arancione", "Nero"]
+    }
+  ]
+}

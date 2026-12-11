@@ -487,3 +487,19 @@ class UpcomingTimesTest(unittest.TestCase):
         # foto finisce alle 23:00 = inizio pausa: il prossimo parte alle 07:00 del giorno dopo.
         self.assertEqual(starts, ["12 07:00", "12 07:30"])
         self.assertEqual(status.pause_label, "23:00–07:00")
+
+
+class TextFieldPageTest(WebTestCase):
+    def test_board_item_page_and_multiline_save(self):
+        self.login()
+        self.post("/playlist/aggiungi", {"plugin": "board"})
+        item_id = next(i.id for i in load_config(self.data / "settings.json").items if i.plugin == "board")
+        page = self.get(f"/playlist/{item_id}").get_data(as_text=True)
+        self.assertIn("<textarea", page)
+        response = self.post(f"/playlist/{item_id}", {"duration_minutes": "30", "enabled": "1", "s_title": "Spesa",
+                                                      "s_text": "Latte\r\nUova", "s_align": "left",
+                                                      "s_colour": "green"})
+        self.assertEqual(response.status_code, 303)
+        item = next(i for i in load_config(self.data / "settings.json").items if i.id == item_id)
+        self.assertEqual(item.settings["text"], "Latte\nUova")
+        self.assertIn("Latte\nUova", self.get(f"/playlist/{item_id}").get_data(as_text=True))

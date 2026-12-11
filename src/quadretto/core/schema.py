@@ -22,6 +22,7 @@ TIME_PATTERN = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 MAX_LABEL_LENGTH = 100
 MAX_STRING_LENGTH = 500
 MAX_CHOICES = 50
+MAX_TEXT_LINES = 10
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,19 @@ def _string(field: Field, value: Any) -> str:
         raise ValueError(f"al massimo {field.max_length} caratteri")
     if any(unicodedata.category(char).startswith("C") for char in value):
         raise ValueError("contiene caratteri non ammessi")
+    return value
+
+
+def _text(field: Field, value: Any) -> str:
+    """Testo su più righe: solo "\\n" come a capo (mai "\\r"), al massimo MAX_TEXT_LINES righe."""
+    if not isinstance(value, str):
+        raise ValueError("serve un testo")
+    if len(value) > field.max_length:
+        raise ValueError(f"al massimo {field.max_length} caratteri")
+    if any(char != "\n" and unicodedata.category(char).startswith("C") for char in value):
+        raise ValueError("contiene caratteri non ammessi")
+    if value.count("\n") >= MAX_TEXT_LINES:
+        raise ValueError(f"al massimo {MAX_TEXT_LINES} righe")
     return value
 
 
@@ -108,6 +122,7 @@ def _time(field: Field, value: Any) -> str:
 
 _VALIDATORS: dict[str, Callable[[Field, Any], Any]] = {
     "string": _string,
+    "text": _text,
     "int": _integer,
     "float": _decimal,
     "bool": _boolean,
@@ -121,6 +136,7 @@ _COMMON_KEYS = {"key", "type", "label", "default"}
 _OPTIONAL_KEYS = {"choice": {"choice_labels"}}
 _EXTRA_KEYS = {
     "string": {"max_length"},
+    "text": {"max_length"},
     "int": {"minimum", "maximum"},
     "float": {"minimum", "maximum"},
     "bool": set(),

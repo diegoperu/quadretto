@@ -38,7 +38,8 @@ def _convert(field: Field, raw: str | None) -> Any:
         if not _DECIMAL.fullmatch(raw.strip()):
             raise SettingsError(f"{field.label}: serve un numero")
         return float(raw.strip().replace(",", "."))
-    if field.type == "string":
+    if field.type in ("string", "text"):
+        # I browser inviano gli a capo come "\r\n": nel file se ne conserva uno solo.
         return raw.replace("\r\n", "\n").strip()
     return raw.strip()
 

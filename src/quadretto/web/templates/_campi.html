@@ -20,6 +20,9 @@
   <input id="{{ name }}" name="{{ name }}" type="date" value="{{ value }}" required>
   {% elif field.type == 'time' %}
   <input id="{{ name }}" name="{{ name }}" type="time" value="{{ value }}" required>
+  {% elif field.type == 'text' %}
+  <textarea id="{{ name }}" name="{{ name }}" rows="6" maxlength="{{ field.max_length }}">{{ value }}</textarea>
+  <p class="aiuto">Al massimo {{ field.max_length }} caratteri e 10 righe.</p>
   {% else %}
   <input id="{{ name }}" name="{{ name }}" type="text" maxlength="{{ field.max_length }}" value="{{ value }}">
   {% endif %}

@@ -183,11 +183,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; filter: none; transform: no
 .gruppo label, .gruppo .etichetta { font-weight: 800; }
 .etichetta-riga { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .etichetta-riga output { font-weight: 900; font-variant-numeric: tabular-nums; }
-input[type="text"], input[type="password"], input[type="number"], input[type="date"], input[type="time"], select {
+input[type="text"], input[type="password"], input[type="number"], input[type="date"], input[type="time"], select, textarea {
   width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 12px;
   border: 2px solid var(--linea-forte); background: var(--superficie); color: var(--ink);
   font: 600 1rem Nunito, ui-rounded, sans-serif;
 }
+textarea { resize: vertical; line-height: 1.4; }
 input[type="file"] { width: 100%; padding: 10px 0; font: 600 1rem Nunito, sans-serif; color: var(--ink); }
 input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accento); }
 .casella { display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 800; }
