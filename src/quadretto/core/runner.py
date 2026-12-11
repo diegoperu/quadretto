@@ -46,6 +46,34 @@ class RunResult:
     detail: str
 
 
+def render_item(
+    registry: PluginRegistry,
+    data_dir: Path,
+    item: PlaylistItem,
+    config: Config,
+    state: State,
+    now: datetime,
+    rng: random.Random,
+) -> tuple[Image.Image, dict[str, Any]]:
+    """Disegna un elemento pronto per il pannello. Restituisce anche la memoria aggiornata, che il chiamante può
+    salvare o ignorare (l'anteprima la ignora: non deve far avanzare la rotazione delle foto)."""
+    info = registry.info(item.plugin)
+    settings = validate_settings(info.fields, item.settings)
+    # Copia: se il disegno fallisce, la memoria precedente resta intatta.
+    plugin_state = copy.deepcopy(state.plugin_state.get(item.id, {}))
+    context = RenderContext(
+        size=PANEL_SIZE,
+        now=now,
+        data_dir=plugin_data_dir(data_dir, item.plugin),
+        state=plugin_state,
+        rng=rng,
+    )
+    image = registry.create(item.plugin).render(context, settings)
+    if len(json.dumps(plugin_state, allow_nan=False)) > MAX_PLUGIN_STATE_BYTES:
+        raise PluginError("il plugin vuole ricordare troppi dati")
+    return prepare(image, config.display, info.photographic), plugin_state
+
+
 class Runner:
     def __init__(
         self,
@@ -88,21 +116,7 @@ class Runner:
     def _render(
         self, item: PlaylistItem, config: Config, state: State, now: datetime
     ) -> tuple[Image.Image, dict[str, Any]]:
-        info = self._registry.info(item.plugin)
-        settings = validate_settings(info.fields, item.settings)
-        # Copia: se il disegno fallisce, la memoria precedente resta intatta.
-        plugin_state = copy.deepcopy(state.plugin_state.get(item.id, {}))
-        context = RenderContext(
-            size=PANEL_SIZE,
-            now=now,
-            data_dir=plugin_data_dir(self._data_dir, item.plugin),
-            state=plugin_state,
-            rng=self._rng,
-        )
-        image = self._registry.create(item.plugin).render(context, settings)
-        if len(json.dumps(plugin_state, allow_nan=False)) > MAX_PLUGIN_STATE_BYTES:
-            raise PluginError("il plugin vuole ricordare troppi dati")
-        return prepare(image, config.display, info.photographic), plugin_state
+        return render_item(self._registry, self._data_dir, item, config, state, now, self._rng)
 
     def _present(
         self,

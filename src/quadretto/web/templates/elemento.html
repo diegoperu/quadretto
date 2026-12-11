@@ -9,6 +9,34 @@
 </section>
 <div class="contenuto modulo-largo">
   {% if info %}
+  <section class="sezione anteprima-elemento" aria-labelledby="anteprima-titolo"
+           data-anteprima="{{ url_for('playlist.preview_state', item_id=item.id) }}"{% if preview.pending %} data-in-corso{% endif %}>
+    <h2 id="anteprima-titolo">Anteprima</h2>
+    <figure class="cornice" data-anteprima-cornice>
+      {% if preview.has_image and preview.made_at %}
+      <img src="{{ url_for('playlist.preview_image', item_id=item.id, v=preview.made_at.timestamp() | int) }}" width="800" height="480" alt="Come apparirà sul quadretto">
+      {% elif preview.pending %}
+      <span>In preparazione…</span>
+      {% else %}
+      <span>Nessuna anteprima</span>
+      {% endif %}
+    </figure>
+    <p class="nota{% if preview.error and not preview.pending %} errore-testo{% endif %}" data-anteprima-nota aria-live="polite">
+      {%- if preview.pending -%}
+        Sto preparando l'anteprima con le impostazioni salvate: pochi secondi. <a href="{{ url_for('playlist.item', item_id=item.id) }}">Ricarica la pagina</a>
+      {%- elif preview.error -%}
+        Anteprima non riuscita: {{ preview.error }}
+      {%- elif preview.made_at -%}
+        Anteprima delle {{ preview.made_at | clock }}, con le impostazioni salvate. I colori sono quelli del pannello.
+      {%- else -%}
+        Premi «Rigenera anteprima» per vedere come apparirà sul quadretto.
+      {%- endif -%}
+    </p>
+    <form method="post" action="{{ url_for('playlist.preview_request', item_id=item.id) }}" data-rigenera>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="secondario" type="submit">Rigenera anteprima</button>
+    </form>
+  </section>
   <form class="modulo" method="post" action="{{ url_for('playlist.item', item_id=item.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% for field in item_fields %}{{ field_input(field, item | attr(field.key)) }}{% endfor %}

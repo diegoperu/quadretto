@@ -33,6 +33,34 @@ def new_canvas(size: tuple[int, int]) -> tuple[Image.Image, ImageDraw.ImageDraw]
     return image, draw
 
 
+def draw_fitted(
+    draw: ImageDraw.ImageDraw,
+    position: tuple[int, int],
+    text: str,
+    size: int,
+    fill: tuple[int, int, int],
+    max_width: int,
+    bold: bool = False,
+    anchor: str = "mm",
+) -> int:
+    """Scrive il testo riducendo il corpo e infine troncando se non entra in `max_width`; restituisce la larghezza.
+
+    `anchor` è quello di Pillow (es. "mm" centrato, "lm" a sinistra, "rm" a destra, sempre a metà altezza).
+    """
+    if not text:
+        return 0
+    font = load_font(size, bold)
+    while size > MIN_FONT_SIZE and draw.textlength(text, font=font) > max_width:
+        size = max(MIN_FONT_SIZE, size - 4)
+        font = load_font(size, bold)
+    if draw.textlength(text, font=font) > max_width:
+        while text and draw.textlength(text + "…", font=font) > max_width:
+            text = text[:-1]
+        text += "…"
+    draw.text(position, text, font=font, fill=fill, anchor=anchor)
+    return int(draw.textlength(text, font=font))
+
+
 def draw_centered(
     draw: ImageDraw.ImageDraw,
     centre: tuple[int, int],
@@ -43,14 +71,4 @@ def draw_centered(
     bold: bool = False,
 ) -> None:
     """Scrive il testo centrato, riducendo il corpo e infine troncando se non entra in `max_width`."""
-    if not text:
-        return
-    font = load_font(size, bold)
-    while size > MIN_FONT_SIZE and draw.textlength(text, font=font) > max_width:
-        size = max(MIN_FONT_SIZE, size - 4)
-        font = load_font(size, bold)
-    if draw.textlength(text, font=font) > max_width:
-        while text and draw.textlength(text + "…", font=font) > max_width:
-            text = text[:-1]
-        text += "…"
-    draw.text(centre, text, font=font, fill=fill, anchor="mm")
+    draw_fitted(draw, centre, text, size, fill, max_width, bold, anchor="mm")

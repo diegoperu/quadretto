@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import secrets
 from dataclasses import replace
+from datetime import timedelta
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, send_file, url_for
 from werkzeug.exceptions import NotFound
 
 from ..core.config import (
@@ -23,12 +24,16 @@ from ..core.config import (
     PlaylistItem,
 )
 from ..core.errors import PluginError, SettingsError
+from ..core.preview import PreviewStatus, image_path, read_status, request_preview
 from ..core.schema import validate_settings
+from .app import wants_json
 from .forms import read_fields
 from .services import services
 
 blueprint = Blueprint("playlist", __name__)
 PLUGIN_PREFIX = "s_"
+# Tra due anteprime chieste col pulsante: il disegno occupa la CPU del Pi e il meteo chiama la rete.
+PREVIEW_PAUSE = timedelta(seconds=15)
 
 
 def _item(config: Config, item_id: str) -> PlaylistItem:
@@ -52,9 +57,11 @@ def _rejected(errors: dict[str, str], target: str = "playlist.index", **values):
 @blueprint.get("/playlist")
 def index():
     app_services = services()
+    config = app_services.settings.load()
     return render_template(
         "playlist.html",
-        config=app_services.settings.load(),
+        config=config,
+        previews={item.id: read_status(app_services.config.data_dir, item.id) for item in config.items},
         plugins=app_services.registry.available(),
         max_items=MAX_ITEMS,
         order_fields=ORDER_FIELDS,
@@ -110,6 +117,7 @@ def add():
         app_services.settings.update(append)
     except SettingsError as error:
         return _rejected({"items": str(error)})
+    request_preview(app_services.config.data_dir, new_item.id)
     return _done(f"Aggiunto: {info.name}. Controlla le sue impostazioni.", "playlist.item", item_id=new_item.id)
 
 
@@ -148,7 +156,7 @@ def item(item_id: str):
     info = app_services.registry.available().get(current.plugin)
     if request.method == "GET":
         return render_template("elemento.html", item=current, info=info, item_fields=ITEM_FIELDS,
-                               prefix=PLUGIN_PREFIX)
+                               prefix=PLUGIN_PREFIX, preview=read_status(app_services.config.data_dir, item_id))
     if info is None:
         return _rejected({"plugin": "Il modulo di questo elemento non è installato."}, "playlist.item",
                          item_id=item_id)
@@ -165,4 +173,54 @@ def item(item_id: str):
         return replace(config, items=tuple(updated if entry.id == item_id else entry for entry in config.items))
 
     app_services.settings.update(save)
-    return _done("Impostazioni salvate.")
+    request_preview(app_services.config.data_dir, item_id)
+    return _done("Impostazioni salvate. L'anteprima si aggiorna tra pochi secondi.", "playlist.item", item_id=item_id)
+
+
+def _preview_json(item_id: str, status: PreviewStatus) -> dict:
+    return {
+        "made_at": status.made_at.isoformat() if status.made_at else None,
+        "error": status.error,
+        "pending": status.pending,
+        "image": url_for("playlist.preview_image", item_id=item_id,
+                         v=int(status.made_at.timestamp())) if status.has_image and status.made_at else None,
+    }
+
+
+@blueprint.get("/playlist/<item_id>/anteprima.png")
+def preview_image(item_id: str):
+    app_services = services()
+    _item(app_services.settings.load(), item_id)  # solo elementi esistenti: l'id diventa un nome di file
+    path = image_path(app_services.config.data_dir, item_id)
+    if not path.is_file():
+        raise NotFound()
+    response = send_file(path, mimetype="image/png", max_age=0)
+    response.headers["Cache-Control"] = "private, no-cache"
+    return response
+
+
+@blueprint.get("/playlist/<item_id>/anteprima.json")
+def preview_state(item_id: str):
+    app_services = services()
+    _item(app_services.settings.load(), item_id)
+    return jsonify(_preview_json(item_id, read_status(app_services.config.data_dir, item_id)))
+
+
+@blueprint.post("/playlist/<item_id>/anteprima")
+def preview_request(item_id: str):
+    app_services = services()
+    _item(app_services.settings.load(), item_id)
+    status = read_status(app_services.config.data_dir, item_id)
+    now = app_services.now()
+    if status.pending:
+        message, ok = "Anteprima già richiesta: arriva tra pochi secondi.", True
+    elif status.made_at is not None and timedelta(0) <= now - status.made_at < PREVIEW_PAUSE:
+        message, ok = "Anteprima appena fatta: riprova tra qualche secondo.", False
+    else:
+        request_preview(app_services.config.data_dir, item_id)
+        message, ok = "Sto preparando l'anteprima: pochi secondi.", True
+    if wants_json():
+        return jsonify(ok=ok, message=message, **_preview_json(item_id, read_status(app_services.config.data_dir,
+                                                                                    item_id))), 200 if ok else 409
+    flash(message, "ok" if ok else "errore")
+    return redirect(url_for("playlist.item", item_id=item_id), code=303)

@@ -1,0 +1,48 @@
+[Unit]
+Description=Quadretto: anteprime degli elementi della playlist (senza schermo)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=quadretto
+Group=quadretto
+Environment=PYTHONPATH=/opt/quadretto/src
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/opt/quadretto/venv/bin/python -m quadretto --data-dir /var/lib/quadretto previews
+TimeoutStartSec=120
+Nice=10
+MemoryMax=200M
+UMask=0027
+
+# Come il renderer, ma senza alcun dispositivo: l'anteprima non tocca mai il pannello.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/quadretto
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+# Rete solo verso Internet (meteo da Open-Meteo): niente LAN, router, indirizzi locali o della rete IPv6 di casa.
+# Fa eccezione il server DNS, consentito da quadretto-preview.service.d/dns.conf che scrive install.sh leggendo
+# /etc/resolv.conf: se il DNS di casa cambia, rieseguire install.sh (altrimenti il meteo resta senza dati nuovi).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=localhost link-local multicast 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16
+IPAddressDeny=::/128 fc00::/7
+SocketBindDeny=any
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged

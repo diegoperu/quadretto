@@ -15,6 +15,10 @@
       {% set name = info.name if info else item.plugin %}
       <li>
         <span class="mag {{ magnet(item.plugin) }}"></span>
+        {% set preview = previews[item.id] %}
+        {% if preview.has_image and preview.made_at %}
+        <a class="miniatura-elemento" href="{{ url_for('playlist.item', item_id=item.id) }}" tabindex="-1" aria-hidden="true"><img src="{{ url_for('playlist.preview_image', item_id=item.id, v=preview.made_at.timestamp() | int) }}" width="800" height="480" loading="lazy" alt=""></a>
+        {% endif %}
         <div class="testo">
           <strong><a href="{{ url_for('playlist.item', item_id=item.id) }}">{{ name }}</a></strong>
           <small>{{ item.duration_minutes | duration }}{% if not item.enabled %} · <span class="etichetta-stato">spento</span>{% endif %}</small>

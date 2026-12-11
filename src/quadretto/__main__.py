@@ -21,6 +21,7 @@ from .core.imaging import PANEL_SIZE, prepare
 from .core.lock import exclusive_lock
 from .core.paths import REFRESH_REQUEST_FILE, default_data_dir, plugin_data_dir
 from .core.plugin import RenderContext
+from .core.preview import make_previews
 from .core.registry import PluginRegistry
 from .core.runner import Outcome, Runner
 from .core.schema import validate_settings
@@ -89,6 +90,12 @@ def _preview(args: argparse.Namespace) -> int:
     return 0
 
 
+def _previews(args: argparse.Namespace) -> int:
+    made = make_previews(PluginRegistry(), args.data_dir, datetime.now().astimezone(), random.Random())
+    log.info("anteprime disegnate: %d", made)
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="quadretto", description="Cornice e-ink a plugin")
     parser.add_argument(
@@ -109,6 +116,10 @@ def _parser() -> argparse.ArgumentParser:
     preview.add_argument("--out", type=Path, required=True)
     preview.add_argument("--settings", default="{}", help="impostazioni del plugin in JSON")
     preview.set_defaults(handler=_preview)
+
+    commands.add_parser(
+        "previews", help="disegna le anteprime chieste dall'interfaccia web (senza toccare il pannello)"
+    ).set_defaults(handler=_previews)
     return parser
 
 

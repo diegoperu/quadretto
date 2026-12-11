@@ -1,0 +1,1 @@
+"""Meteo da Open-Meteo."""

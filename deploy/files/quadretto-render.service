@@ -23,9 +23,13 @@ DevicePolicy=closed
 DeviceAllow=/dev/spidev0.0 rw
 DeviceAllow=char-i2c rw
 DeviceAllow=char-gpiochip rw
-# Nessuna rete: foto e conto alla rovescia non ne hanno bisogno (da rivedere con il meteo).
-PrivateNetwork=yes
-RestrictAddressFamilies=AF_UNIX
+# Rete solo verso Internet (meteo da Open-Meteo): niente LAN, router, indirizzi locali o della rete IPv6 di casa.
+# Fa eccezione il server DNS, consentito da quadretto-render.service.d/dns.conf che scrive install.sh leggendo
+# /etc/resolv.conf: se il DNS di casa cambia, rieseguire install.sh (altrimenti il meteo resta senza dati nuovi).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=localhost link-local multicast 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16
+IPAddressDeny=::/128 fc00::/7
+SocketBindDeny=any
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=

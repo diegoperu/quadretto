@@ -50,7 +50,8 @@ create_service_users() {
     fi
     usermod --append --groups quadretto quadretto-web
     # Cartella dei dati condivisa: gruppo quadretto con scrittura, bit setgid perché i file nuovi restino del gruppo.
-    install -d -o quadretto -g quadretto -m 2770 "$data" "$data/plugins" "$data/plugins/photos"
+    install -d -o quadretto -g quadretto -m 2770 "$data" "$data/plugins" "$data/plugins/photos" \
+        "$data/preview-requests"
     if [[ ! -e $data/settings.json ]]; then
         install -o quadretto -g quadretto -m 0640 "$files/settings.json" "$data/settings.json"
     fi
@@ -86,16 +87,31 @@ install_application() {
     "$app/venv/bin/python" -m compileall -q "$app/src"
 }
 
+# Renderer e anteprime non possono raggiungere la LAN (vedi le loro unità), tranne i server DNS in uso adesso.
+renderer_dns() {
+    local servers unit
+    servers=$(awk '$1 == "nameserver" && $2 ~ /^[0-9A-Fa-f:.]+$/ { print $2 }' /etc/resolv.conf | sort -u | tr '\n' ' ')
+    [[ -n $servers ]] || die "nessun server DNS utilizzabile in /etc/resolv.conf"
+    for unit in quadretto-render quadretto-preview; do
+        install -d -m 0755 "/etc/systemd/system/$unit.service.d"
+        printf '[Service]\nIPAddressAllow=%s\n' "${servers% }" > "/etc/systemd/system/$unit.service.d/dns.conf"
+        chmod 0644 "/etc/systemd/system/$unit.service.d/dns.conf"
+    done
+    echo "DNS consentito a renderer e anteprime: $servers"
+}
+
 install_units() {
     step "servizi e timer"
     install -m 0644 "$files/quadretto-render.service" "$files/quadretto-render.timer" \
         "$files/quadretto-render.path" "$files/quadretto-web.service" \
+        "$files/quadretto-preview.service" "$files/quadretto-preview.path" \
         "$files/quadretto-cert.service" "$files/quadretto-cert.timer" /etc/systemd/system/
     install -m 0755 "$files/quadretto-cert.sh" /usr/local/sbin/quadretto-cert
+    renderer_dns
     install -d -m 0755 /etc/systemd/journald.conf.d
     printf '[Journal]\nSystemMaxUse=50M\n' > /etc/systemd/journald.conf.d/quadretto.conf
     systemctl daemon-reload
-    systemctl enable --now quadretto-render.timer quadretto-render.path quadretto-cert.timer
+    systemctl enable --now quadretto-render.timer quadretto-render.path quadretto-preview.path quadretto-cert.timer
     systemctl enable quadretto-web.service
     systemctl restart quadretto-web.service
 }

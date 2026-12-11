@@ -1,0 +1,18 @@
+{
+  "id": "weather",
+  "name": "Meteo",
+  "version": "1.0.0",
+  "description": "Il tempo di oggi e dei tre giorni successivi, da Open-Meteo. La località si cerca per nome; le coordinate trovate si leggono sullo schermo.",
+  "photographic": false,
+  "settings": [
+    {"key": "city", "type": "string", "label": "Città (per esempio «Roma» o «San Martino, Bergamo»)", "default": "", "max_length": 80},
+    {
+      "key": "country",
+      "type": "choice",
+      "label": "Dove cercare",
+      "default": "IT",
+      "choices": ["IT", "ALL"],
+      "choice_labels": ["In Italia", "In tutto il mondo"]
+    }
+  ]
+}

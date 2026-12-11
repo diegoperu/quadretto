@@ -87,6 +87,80 @@
     });
   }
 
+  // Anteprima di un elemento della playlist: la si chiede e la si aspetta senza ricaricare la pagina.
+  var previewBox = document.querySelector("section[data-anteprima]");
+  if (previewBox && window.fetch) {
+    var statusUrl = previewBox.getAttribute("data-anteprima");
+    var frame = previewBox.querySelector("[data-anteprima-cornice]");
+    var caption = previewBox.querySelector("[data-anteprima-nota]");
+    var again = previewBox.querySelector("form[data-rigenera]");
+    var againButton = again.querySelector('button[type="submit"]');
+    var PREVIEW_LIMIT_MS = 120000;
+
+    var say = function (text, isError) {
+      caption.textContent = text;
+      caption.classList.toggle("errore-testo", Boolean(isError));
+    };
+    var clock = function (iso) {
+      var date = new Date(iso);
+      return isNaN(date.getTime()) ? "" : date.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+    };
+    var show = function (data) {
+      againButton.disabled = false;
+      if (data.error) {
+        frame.textContent = "";
+        var empty = document.createElement("span");
+        empty.textContent = "Nessuna anteprima";
+        frame.appendChild(empty);
+        say("Anteprima non riuscita: " + data.error, true);
+        return;
+      }
+      if (data.image) {
+        var picture = document.createElement("img");
+        picture.width = 800;
+        picture.height = 480;
+        picture.alt = "Come apparirà sul quadretto";
+        picture.src = data.image;
+        frame.textContent = "";
+        frame.appendChild(picture);
+        say("Anteprima delle " + clock(data.made_at) + ", con le impostazioni salvate. I colori sono quelli del pannello.");
+      }
+    };
+    var follow = function (started) {
+      if (Date.now() - started > PREVIEW_LIMIT_MS) {
+        say("L'anteprima ci sta mettendo più del solito. Ricarica la pagina tra poco.", true);
+        againButton.disabled = false;
+        return;
+      }
+      setTimeout(function () {
+        fetch(statusUrl, { credentials: "same-origin", headers: { Accept: "application/json" } })
+          .then(function (response) { return response.ok ? response.json() : Promise.reject(new Error("stato")); })
+          .then(function (data) { if (data.pending) { follow(started); } else { show(data); } })
+          .catch(function () { follow(started); });
+      }, 2000);
+    };
+
+    if (previewBox.hasAttribute("data-in-corso")) { againButton.disabled = true; follow(Date.now()); }
+    again.addEventListener("submit", function (event) {
+      event.preventDefault();
+      againButton.disabled = true;
+      fetch(again.action, {
+        method: "POST", body: new FormData(again), credentials: "same-origin", headers: { Accept: "application/json" }
+      })
+        .then(function (response) {
+          return response.json().then(function (data) { return { ok: response.ok, data: data }; });
+        })
+        .then(function (result) {
+          say(result.data.message, !result.ok);
+          if (result.ok) { follow(Date.now()); } else { againButton.disabled = false; }
+        })
+        .catch(function () {
+          say("Non riesco a raggiungere il quadretto. Riprova.", true);
+          againButton.disabled = false;
+        });
+    });
+  }
+
   // "Aggiorna ora": la richiesta parte senza ricaricare la pagina; poi si aspetta che il pannello finisca.
   var refresh = document.querySelector("form[data-aggiorna]");
   if (refresh && window.fetch) {

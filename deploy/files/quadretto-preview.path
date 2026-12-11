@@ -1,0 +1,10 @@
+[Unit]
+Description=Quadretto: anteprime chieste dall'interfaccia web
+
+[Path]
+# La web crea un file vuoto per elemento; il servizio li toglie tutti prima di disegnare, quindi non riparte a vuoto.
+DirectoryNotEmpty=/var/lib/quadretto/preview-requests
+Unit=quadretto-preview.service
+
+[Install]
+WantedBy=paths.target

@@ -80,3 +80,47 @@ class WebDeployTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RendererNetworkTest(unittest.TestCase):
+    def setUp(self):
+        self.unit = (DEPLOY / "files" / "quadretto-render.service").read_text(encoding="utf-8")
+
+    def test_renderer_reaches_internet_but_not_the_home_network(self):
+        self.assertNotIn("PrivateNetwork=yes", self.unit)
+        denied = " ".join(re.findall(r"^IPAddressDeny=(.*)$", self.unit, re.MULTILINE)).split()
+        for block in ("localhost", "link-local", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"):
+            with self.subTest(block):
+                self.assertIn(block, denied)
+        self.assertNotRegex(self.unit, r"(?m)^IPAddressAllow=")
+        self.assertIn("SocketBindDeny=any", self.unit)
+
+    def test_installer_allows_only_the_dns_servers_in_use(self):
+        script = (DEPLOY / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('for unit in quadretto-render quadretto-preview; do', script)
+        self.assertIn('"/etc/systemd/system/$unit.service.d/dns.conf"', script)
+        self.assertIn("IPAddressAllow=", script)
+        self.assertLess(script.index("    renderer_dns\n"), script.index("systemctl daemon-reload"))
+
+
+class PreviewDeployTest(unittest.TestCase):
+    def read(self, name: str) -> str:
+        return (DEPLOY / "files" / name).read_text(encoding="utf-8")
+
+    def test_preview_service_has_no_devices_and_the_same_network_rules(self):
+        unit = self.read("quadretto-preview.service")
+        render = self.read("quadretto-render.service")
+        self.assertIn(" previews\n", unit)
+        self.assertNotIn("SupplementaryGroups", unit)
+        self.assertNotIn("DeviceAllow", unit)
+        self.assertIn("PrivateDevices=yes", unit)
+        rules = lambda text: re.findall(r"(?m)^(IPAddressDeny=.*|RestrictAddressFamilies=.*|SocketBindDeny=.*)$", text)
+        self.assertEqual(rules(unit), rules(render))
+
+    def test_path_unit_watches_the_folder_the_web_writes(self):
+        from quadretto.core.preview import REQUESTS_DIR
+
+        unit = self.read("quadretto-preview.path")
+        self.assertIn(f"DirectoryNotEmpty=/var/lib/quadretto/{REQUESTS_DIR}", unit)
+        self.assertIn("Unit=quadretto-preview.service", unit)
+        self.assertIn("quadretto-preview.path", (DEPLOY / "install.sh").read_text(encoding="utf-8"))
