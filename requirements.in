@@ -1,0 +1,10 @@
+# Dipendenze dirette di esecuzione (D10). Rigenerare il lock con:
+#   uv pip compile requirements.in --universal --python-version 3.13 --generate-hashes --no-emit-package spidev -o requirements.lock
+# `spidev` non è nel lock (D16): sul Pi arriva dal pacchetto Debian python3-spidev, con un ambiente creato con
+# --system-site-packages e installazione `pip install --require-hashes --no-deps -r requirements.lock`, poi `pip check`.
+argon2-cffi==25.1.0
+flask==3.1.3
+flask-wtf==1.3.0
+inky==2.7.1 ; sys_platform == "linux"
+pillow==13.0.0
+waitress==3.0.2

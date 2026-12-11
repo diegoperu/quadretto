@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "playlist": [
+    {"id": "foto", "plugin": "photos", "duration_minutes": 60, "settings": {"order": "random"}}
+  ]
+}

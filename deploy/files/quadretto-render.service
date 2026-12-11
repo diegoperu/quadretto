@@ -1,0 +1,46 @@
+[Unit]
+Description=Quadretto: aggiornamento dello schermo
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=quadretto
+Group=quadretto
+SupplementaryGroups=spi i2c gpio
+Environment=PYTHONPATH=/opt/quadretto/src
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/opt/quadretto/venv/bin/python -m quadretto --data-dir /var/lib/quadretto run
+TimeoutStartSec=300
+Nice=5
+UMask=0027
+
+# Il servizio può scrivere solo nei propri dati e vede solo i dispositivi dello schermo.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/quadretto
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=/dev/spidev0.0 rw
+DeviceAllow=char-i2c rw
+DeviceAllow=char-gpiochip rw
+# Nessuna rete: foto e conto alla rovescia non ne hanno bisogno (da rivedere con il meteo).
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged

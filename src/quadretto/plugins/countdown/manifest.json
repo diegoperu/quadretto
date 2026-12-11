@@ -1,0 +1,18 @@
+{
+  "id": "countdown",
+  "name": "Conto alla rovescia",
+  "version": "1.0.0",
+  "description": "Quanti giorni mancano a una data. Dopo la data non viene più mostrato.",
+  "photographic": false,
+  "settings": [
+    {"key": "title", "type": "string", "label": "Titolo", "default": "Capodanno", "max_length": 60},
+    {"key": "date", "type": "date", "label": "Data", "default": "2027-01-01"},
+    {
+      "key": "colour",
+      "type": "choice",
+      "label": "Colore del numero",
+      "default": "red",
+      "choices": ["red", "blue", "green", "orange", "black"]
+    }
+  ]
+}

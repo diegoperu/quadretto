@@ -1,0 +1,16 @@
+{
+  "id": "photos",
+  "name": "Foto",
+  "version": "1.0.0",
+  "description": "Le foto caricate, in ordine di caricamento o a caso. La durata si imposta nella playlist.",
+  "photographic": true,
+  "settings": [
+    {
+      "key": "order",
+      "type": "choice",
+      "label": "Ordine delle foto",
+      "default": "random",
+      "choices": ["random", "sequential"]
+    }
+  ]
+}

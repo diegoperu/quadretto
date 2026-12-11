@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# Installa o aggiorna il quadretto su Raspberry Pi OS Lite (Trixie). Rieseguibile.
+# Utente amministratore personale (facoltativo): in deploy/local/, esclusa da git, il file `admin_user` con il nome e
+# `admin.pub` con la sua chiave pubblica SSH.
+# Uso, come root, dalla cartella del progetto copiata sul Pi:
+#   deploy/install.sh                    installa o aggiorna
+#   deploy/install.sh confirm-firewall   rende definitivo il firewall, dopo aver verificato che SSH risponde
+set -euo pipefail
+
+deploy=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+readonly deploy
+readonly project=${deploy%/*}
+readonly files=$deploy/files
+readonly app=/opt/quadretto
+readonly data=/var/lib/quadretto
+readonly boot_config=/boot/firmware/config.txt
+readonly boot_marker="# quadretto: schermo e-ink"
+readonly local_config=$deploy/local
+readonly rollback=quadretto-firewall-rollback
+reboot_needed=false
+
+die() {
+    echo "errore: $*" >&2
+    exit 1
+}
+
+step() {
+    echo
+    echo "== $*"
+}
+
+install_packages() {
+    step "pacchetti"
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -q
+    apt-get install -q -y --no-install-recommends python3-venv python3-spidev nftables unattended-upgrades
+}
+
+create_service_user() {
+    step "utente del servizio"
+    if ! id quadretto > /dev/null 2>&1; then
+        useradd --system --user-group --home-dir "$data" --shell /usr/sbin/nologin quadretto
+    fi
+    usermod --append --groups spi,i2c,gpio quadretto
+    install -d -o quadretto -g quadretto -m 0750 "$data"
+    if [[ ! -e $data/settings.json ]]; then
+        install -o quadretto -g quadretto -m 0640 "$files/settings.json" "$data/settings.json"
+    fi
+}
+
+install_application() {
+    step "programma"
+    install -d -o root -g root -m 0755 "$app"
+    rm -rf "$app/src.new"
+    cp -r "$project/src" "$app/src.new"
+    find "$app/src.new" -name __pycache__ -prune -exec rm -rf {} +
+    chown -R root:root "$app/src.new"
+    chmod -R u=rwX,go=rX "$app/src.new"
+    rm -rf "$app/src"
+    mv "$app/src.new" "$app/src"
+    install -m 0644 "$project/requirements.lock" "$app/requirements.lock"
+
+    # --system-site-packages serve per python3-spidev di Debian; il resto è bloccato con hash, solo pacchetti
+    # già compilati (nessuno script di installazione di terzi viene eseguito).
+    [[ -x $app/venv/bin/python ]] || python3 -m venv --system-site-packages "$app/venv"
+    "$app/venv/bin/pip" install --quiet --require-hashes --no-deps --only-binary :all: -r "$app/requirements.lock"
+    if ! "$app/venv/bin/pip" check; then
+        echo "attenzione: pip segnala dipendenze incoerenti (vedi sopra)"
+    fi
+    "$app/venv/bin/python" -m compileall -q "$app/src"
+}
+
+install_units() {
+    step "servizio e timer"
+    install -m 0644 "$files/quadretto-render.service" "$files/quadretto-render.timer" /etc/systemd/system/
+    install -d -m 0755 /etc/systemd/journald.conf.d
+    printf '[Journal]\nSystemMaxUse=50M\n' > /etc/systemd/journald.conf.d/quadretto.conf
+    systemctl daemon-reload
+    systemctl enable --now quadretto-render.timer
+}
+
+enable_display_buses() {
+    step "SPI e I2C per lo schermo"
+    printf 'i2c-dev\n' > /etc/modules-load.d/quadretto.conf
+    if grep -qxF "$boot_marker" "$boot_config"; then
+        echo "già configurati"
+        return
+    fi
+    backup_boot_config
+    printf '\n%s\n[all]\ndtparam=spi=on\ndtparam=i2c_arm=on\ndtoverlay=spi0-0cs\n' "$boot_marker" >> "$boot_config"
+    reboot_needed=true
+}
+
+# Conserva il file com'era prima della prima modifica.
+backup_boot_config() {
+    [[ -e $boot_config.bak-quadretto ]] || cp "$boot_config" "$boot_config.bak-quadretto"
+}
+
+replace_boot_line() {
+    grep -qxF "$1" "$boot_config" || return 0
+    backup_boot_config
+    sed -i "s/^$1\$/$2/" "$boot_config"
+    reboot_needed=true
+}
+
+# D24: alla cornice non servono Bluetooth, gestione dei dischi, audio e fotocamera. L'uscita video resta, per poter
+# collegare un monitor in caso di guasto della rete.
+slim_system() {
+    step "servizi e hardware non necessari"
+    systemctl mask --quiet --now bluetooth.service udisks2.service
+    replace_boot_line "dtparam=audio=on" "dtparam=audio=off"
+    replace_boot_line "camera_auto_detect=1" "camera_auto_detect=0"
+    if ! grep -qxF "dtoverlay=disable-bt" "$boot_config"; then
+        backup_boot_config
+        printf '\n[all]\ndtoverlay=disable-bt\n' >> "$boot_config"
+        reboot_needed=true
+    fi
+}
+
+create_admin() {
+    step "utente amministratore"
+    if [[ ! -f $local_config/admin_user ]]; then
+        echo "nessuno configurato ($local_config/admin_user assente)"
+        return
+    fi
+    local admin
+    admin=$(head -n 1 "$local_config/admin_user" | tr -d '[:space:]')
+    bash "$deploy/create_user.sh" "$admin" "$local_config/admin.pub"
+}
+
+harden_ssh() {
+    step "SSH"
+    install -m 0644 "$files/sshd-quadretto.conf" /etc/ssh/sshd_config.d/10-quadretto.conf
+    sshd -t
+    systemctl reload ssh
+}
+
+automatic_updates() {
+    step "aggiornamenti automatici"
+    printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
+        > /etc/apt/apt.conf.d/20auto-upgrades
+    install -m 0644 "$files/unattended-upgrades.conf" /etc/apt/apt.conf.d/52quadretto
+}
+
+apply_firewall() {
+    step "firewall"
+    nft -c -f "$files/nftables.conf"
+    if cmp -s "$files/nftables.conf" /etc/nftables.conf && systemctl is-enabled --quiet nftables; then
+        echo "già attivo"
+        return
+    fi
+    install -m 0755 "$files/nftables.conf" /etc/nftables.conf
+    # Rete di sicurezza: senza conferma entro 3 minuti le regole vengono tolte. Il caricamento all'avvio resta spento
+    # fino alla conferma, così anche un riavvio toglie regole che chiudono fuori.
+    systemctl disable --quiet nftables.service
+    systemctl stop "$rollback.timer" 2> /dev/null || true
+    systemd-run --quiet --on-active=180 --unit="$rollback" /usr/sbin/nft flush ruleset
+    nft -f /etc/nftables.conf
+    echo "ATTIVO IN PROVA: aprire una nuova sessione SSH ed eseguire 'install.sh confirm-firewall' entro 3 minuti"
+}
+
+confirm_firewall() {
+    nft list table inet filter > /dev/null 2>&1 || die "il firewall è stato annullato: rieseguire l'installazione"
+    systemctl stop "$rollback.timer" 2> /dev/null || true
+    systemctl enable nftables.service
+    echo "firewall confermato"
+}
+
+main() {
+    [[ $(id -u) -eq 0 ]] || die "va eseguito come root"
+    if [[ ${1:-} == confirm-firewall ]]; then
+        confirm_firewall
+        return
+    fi
+    [[ $# -eq 0 ]] || die "argomento non riconosciuto"
+    [[ -f $boot_config && -f $project/requirements.lock && -d $project/src ]] \
+        || die "eseguire sul Raspberry Pi, dalla cartella del progetto"
+
+    install_packages
+    create_service_user
+    install_application
+    install_units
+    enable_display_buses
+    slim_system
+    create_admin
+    harden_ssh
+    automatic_updates
+    apply_firewall
+
+    step "fine"
+    if $reboot_needed; then
+        echo "serve un riavvio per applicare le impostazioni di avvio (dopo l'eventuale conferma del firewall)"
+    fi
+}
+
+main "$@"

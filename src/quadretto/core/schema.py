@@ -1,0 +1,178 @@
+"""Schema delle impostazioni: unica fonte di verità per la validazione (e, in seguito, per i moduli web).
+
+La validazione è a whitelist: tipo esatto, limiti obbligatori, nessuna chiave sconosciuta, nessuna conversione
+implicita.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+import re
+import unicodedata
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from .errors import SettingsError
+
+KEY_PATTERN = re.compile(r"[a-z][a-z0-9_]{0,31}")
+DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+TIME_PATTERN = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+MAX_LABEL_LENGTH = 100
+MAX_STRING_LENGTH = 500
+MAX_CHOICES = 50
+
+
+@dataclass(frozen=True)
+class Field:
+    key: str
+    type: str
+    label: str
+    default: Any
+    minimum: float | None = None
+    maximum: float | None = None
+    max_length: int | None = None
+    choices: tuple[str, ...] = ()
+
+    def validate(self, value: Any) -> Any:
+        try:
+            return _VALIDATORS[self.type](self, value)
+        except ValueError as error:
+            raise SettingsError(f"{self.label}: {error}") from None
+
+
+def _string(field: Field, value: Any) -> str:
+    if not isinstance(value, str):
+        raise ValueError("serve un testo")
+    if len(value) > field.max_length:
+        raise ValueError(f"al massimo {field.max_length} caratteri")
+    if any(unicodedata.category(char).startswith("C") for char in value):
+        raise ValueError("contiene caratteri non ammessi")
+    return value
+
+
+def _in_range(field: Field, number: float) -> float:
+    if not field.minimum <= number <= field.maximum:
+        raise ValueError(f"deve essere tra {field.minimum:g} e {field.maximum:g}")
+    return number
+
+
+def _integer(field: Field, value: Any) -> int:
+    # type() e non isinstance(): True e False non sono numeri accettabili.
+    if type(value) is not int:
+        raise ValueError("serve un numero intero")
+    return _in_range(field, value)
+
+
+def _decimal(field: Field, value: Any) -> float:
+    if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
+        raise ValueError("serve un numero")
+    return float(_in_range(field, value))
+
+
+def _boolean(field: Field, value: Any) -> bool:
+    if type(value) is not bool:
+        raise ValueError("serve vero o falso")
+    return value
+
+
+def _choice(field: Field, value: Any) -> str:
+    if not isinstance(value, str) or value not in field.choices:
+        raise ValueError(f"valori ammessi: {', '.join(field.choices)}")
+    return value
+
+
+def _date(field: Field, value: Any) -> str:
+    if isinstance(value, str) and DATE_PATTERN.fullmatch(value):
+        try:
+            dt.date.fromisoformat(value)
+            return value
+        except ValueError:
+            pass  # data inesistente (es. 30 febbraio): stesso messaggio del formato errato
+    raise ValueError("serve una data valida nel formato AAAA-MM-GG")
+
+
+def _time(field: Field, value: Any) -> str:
+    if not isinstance(value, str) or not TIME_PATTERN.fullmatch(value):
+        raise ValueError("serve un orario nel formato HH:MM")
+    return value
+
+
+_VALIDATORS: dict[str, Callable[[Field, Any], Any]] = {
+    "string": _string,
+    "int": _integer,
+    "float": _decimal,
+    "bool": _boolean,
+    "choice": _choice,
+    "date": _date,
+    "time": _time,
+}
+
+_COMMON_KEYS = {"key", "type", "label", "default"}
+_EXTRA_KEYS = {
+    "string": {"max_length"},
+    "int": {"minimum", "maximum"},
+    "float": {"minimum", "maximum"},
+    "bool": set(),
+    "choice": {"choices"},
+    "date": set(),
+    "time": set(),
+}
+
+
+def parse_field(raw: Any) -> Field:
+    """Costruisce un campo dalla descrizione di un manifest, rifiutando tutto ciò che non è previsto."""
+    if not isinstance(raw, Mapping):
+        raise SettingsError("campo: serve un oggetto")
+    kind = raw.get("type")
+    if not isinstance(kind, str) or kind not in _EXTRA_KEYS:
+        raise SettingsError("campo: tipo sconosciuto")
+    if set(raw) != _COMMON_KEYS | _EXTRA_KEYS[kind]:
+        raise SettingsError(f"campo di tipo {kind}: chiavi mancanti o in più")
+
+    key, label = raw["key"], raw["label"]
+    if not isinstance(key, str) or not KEY_PATTERN.fullmatch(key):
+        raise SettingsError("campo: chiave non valida")
+    if not isinstance(label, str) or not 0 < len(label) <= MAX_LABEL_LENGTH:
+        raise SettingsError(f"campo {key}: etichetta non valida")
+
+    limits: dict[str, Any] = {}
+    if "minimum" in raw:
+        low, high = raw["minimum"], raw["maximum"]
+        if type(low) not in (int, float) or type(high) not in (int, float) or not low <= high:
+            raise SettingsError(f"campo {key}: limiti non validi")
+        limits = {"minimum": low, "maximum": high}
+    if "max_length" in raw:
+        length = raw["max_length"]
+        if type(length) is not int or not 0 < length <= MAX_STRING_LENGTH:
+            raise SettingsError(f"campo {key}: lunghezza massima non valida")
+        limits = {"max_length": length}
+    if "choices" in raw:
+        choices = raw["choices"]
+        if (
+            not isinstance(choices, list)
+            or not 0 < len(choices) <= MAX_CHOICES
+            or not all(isinstance(item, str) and item for item in choices)
+            or len(set(choices)) != len(choices)
+        ):
+            raise SettingsError(f"campo {key}: elenco di scelte non valido")
+        limits = {"choices": tuple(choices)}
+
+    field = Field(key=key, type=kind, label=label, default=raw["default"], **limits)
+    field.validate(field.default)
+    return field
+
+
+def validate_settings(fields: Iterable[Field], values: Any) -> dict[str, Any]:
+    """Restituisce tutte le impostazioni validate, completando le mancanti con il valore predefinito."""
+    if not isinstance(values, Mapping):
+        raise SettingsError("le impostazioni devono essere un oggetto")
+    known = {field.key: field for field in fields}
+    unknown = sorted(str(key) for key in values if key not in known)
+    if unknown:
+        raise SettingsError(f"impostazioni sconosciute: {', '.join(repr(key[:32]) for key in unknown[:5])}")
+    return {
+        key: field.validate(values[key]) if key in values else field.default
+        for key, field in known.items()
+    }

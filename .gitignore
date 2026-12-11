@@ -1,0 +1,27 @@
+# segreti e chiavi private
+.env
+*.pem
+*.key
+*.p12
+*_password
+*password*.txt
+id_*
+!*.pub
+secrets/
+# ambiente Python e cache
+.venv/
+venv/
+__pycache__/
+*.pyc
+# dati di esecuzione: impostazioni, foto, anteprime
+/var/
+/data/
+*.log
+# foto personali usate per le prove: mai nel repository
+foto-prova/
+
+# Dati personali: diari del progetto (rete di casa, percorsi, impronte) e configurazione locale dell'installazione
+CLAUDE.md
+DOMANDE.md
+deploy/local/
+.claude/

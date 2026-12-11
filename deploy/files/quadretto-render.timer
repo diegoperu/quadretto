@@ -1,0 +1,10 @@
+[Unit]
+Description=Quadretto: controlla ogni 5 minuti se è ora di cambiare schermata
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
