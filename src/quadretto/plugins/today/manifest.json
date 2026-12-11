@@ -1,0 +1,25 @@
+{
+  "id": "today",
+  "name": "Data di oggi",
+  "version": "1.0.0",
+  "description": "Il giorno di oggi, in grande, con quattro grafiche a scelta: foglio, giorno grande, mese e testo.",
+  "photographic": false,
+  "settings": [
+    {
+      "key": "style",
+      "type": "choice",
+      "label": "Grafica",
+      "default": "page",
+      "choices": ["page", "big", "month", "text"],
+      "choice_labels": ["Foglio del calendario", "Giorno grande", "Mese intero", "Testo con l'anno"]
+    },
+    {
+      "key": "colour",
+      "type": "choice",
+      "label": "Colore",
+      "default": "red",
+      "choices": ["red", "blue", "green", "orange", "black"],
+      "choice_labels": ["Rosso", "Blu", "Verde", "Arancione", "Nero"]
+    }
+  ]
+}

@@ -106,7 +106,7 @@ class MagnetColourTest(unittest.TestCase):
         from quadretto.web.status import FIXED_MAGNETS, magnet_colour
 
         registry = PluginRegistry()
-        self.assertEqual({name: magnet_colour(name, registry) for name in ("countdown", "photos", "weather", "board")},
-                         {"countdown": "red", "photos": "blue", "weather": "yellow", "board": "green"})
+        self.assertEqual({name: magnet_colour(name, registry) for name in ("countdown", "photos", "weather", "board", "today")},
+                         {"countdown": "red", "photos": "blue", "weather": "yellow", "board": "green", "today": "orange"})
         self.assertEqual(len(set(FIXED_MAGNETS.values())), len(FIXED_MAGNETS))
-        self.assertEqual(magnet_colour("sconosciuto", registry), "orange")
+        self.assertEqual(magnet_colour("sconosciuto", registry), "red")
