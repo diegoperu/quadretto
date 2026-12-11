@@ -10,7 +10,8 @@
       "type": "choice",
       "label": "Ordine delle foto",
       "default": "random",
-      "choices": ["random", "sequential"]
+      "choices": ["random", "sequential"],
+      "choice_labels": ["A caso", "In ordine di caricamento"]
     }
   ]
 }

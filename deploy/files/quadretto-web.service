@@ -1,0 +1,55 @@
+[Unit]
+Description=Quadretto: interfaccia web (dietro nginx, solo su 127.0.0.1)
+After=network.target
+
+[Service]
+Type=simple
+User=quadretto-web
+Group=quadretto-web
+# Gruppo dei dati condivisi con il renderer (impostazioni, foto, stato); nessun gruppo dei dispositivi (D30).
+SupplementaryGroups=quadretto
+Environment=PYTHONPATH=/opt/quadretto/src
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/opt/quadretto/venv/bin/python -m quadretto.web --data-dir /var/lib/quadretto --web-dir /var/lib/quadretto-web serve
+Restart=on-failure
+RestartSec=5
+# File e cartelle nuovi leggibili e modificabili dal gruppo quadretto (la cartella dei dati ha il bit setgid).
+UMask=0007
+# Hash della password, sessioni, chiave dei moduli e miniature: solo per questo servizio.
+StateDirectory=quadretto-web
+StateDirectoryMode=0700
+# Un caricamento nel caso peggiore occupa circa 190 MB (misura dello step 3): oltre, il servizio viene fermato
+# invece di togliere memoria al resto del sistema.
+MemoryHigh=230M
+MemoryMax=260M
+
+ProtectSystem=strict
+ReadWritePaths=/var/lib/quadretto
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+# Raggiungibile solo da nginx sulla stessa macchina; nessuna connessione verso l'esterno.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+
+[Install]
+WantedBy=multi-user.target

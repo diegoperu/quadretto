@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Errore{% endblock %}
+{% block content %}
+<section class="smalto"><h1>{{ message }}</h1></section>
+<div class="contenuto"><p><a class="secondario" href="{{ url_for('now.index') }}">Torna al quadretto</a></p></div>
+{% endblock %}

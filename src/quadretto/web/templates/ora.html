@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Ora{% endblock %}
+{% block stato %}
+<p class="pillola" role="status"><span class="spia{% if status.last_error %} problema{% elif status.request_pending %} lavoro{% elif status.paused %} riposo{% endif %}"></span>{% if status.request_pending %}Aggiornamento in corso{% elif status.last_error %}Problema{% elif status.paused %}Pausa notturna{% else %}Acceso{% endif %}</p>
+{% endblock %}
+{% block content %}
+<div class="ora">
+<section class="smalto" aria-labelledby="ora-titolo">
+  <figure class="cornice">
+    {% if status.has_preview %}
+    <img src="{{ url_for('now.preview') }}" width="800" height="480" alt="Ciò che mostra ora il quadretto">
+    {% else %}<span>Nessuna immagine sul pannello</span>{% endif %}
+  </figure>
+  <div class="adesso">
+    {% if status.current %}
+    <span class="mag grande {{ magnet(status.current.item.plugin) }}"></span>
+    <div>
+      <h1 id="ora-titolo">{{ status.current.name }}</h1>
+      <p>Dalle {{ status.shown_at | moment(now) }}{% if status.next_change %} · cambia verso le {{ status.next_change | moment(now) }}{% endif %}</p>
+    </div>
+    {% else %}
+    <h1 id="ora-titolo">Il quadretto non ha ancora mostrato nulla</h1>
+    {% endif %}
+  </div>
+  {% if status.last_error %}<p class="avviso errore avviso-in-pagina" role="alert">L'ultimo aggiornamento ha avuto un problema: i dettagli sono nella pagina Sistema.</p>{% endif %}
+  <form class="azioni" method="post" action="{{ url_for('now.refresh') }}" data-aggiorna data-aggiornato="{{ status.refreshed_at.isoformat() if status.refreshed_at else '' }}"{% if status.request_pending %} data-attesa{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="primario" type="submit"{% if status.request_pending %} disabled{% endif %}>Aggiorna ora</button>
+    <a class="secondario" href="{{ url_for('photos.index') }}"><svg class="icona-testo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Carica foto</a>
+  </form>
+  <p class="nota" data-messaggio role="status">{% if status.request_pending %}Il pannello si sta ridisegnando: ci vogliono circa 50 secondi.{% elif status.refresh_available_at %}Si può aggiornare di nuovo dalle {{ status.refresh_available_at | clock }}.{% else %}Il pannello impiega circa 50 secondi a ridisegnarsi.{% endif %}</p>
+</section>
+
+<div class="contenuto">
+  <section class="sezione" aria-labelledby="oggi-titolo">
+    <div class="titolo-riga"><h2 id="oggi-titolo">Oggi</h2>{% if status.pause_label %}<a href="{{ url_for('playlist.index') }}#rotazione-titolo">Pausa {{ status.pause_label }}</a>{% endif %}</div>
+    {% set ribbon = status.ribbon %}
+    <div class="nastro">
+      <svg role="img" aria-label="Programma di oggi, da mezzanotte a mezzanotte" preserveAspectRatio="none" height="34">
+        <defs>
+          <pattern id="righe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="tratto" x1="0" y1="0" x2="0" y2="8"/></pattern>
+        </defs>
+        {% for segment in ribbon.segments if segment.kind == 'unknown' %}
+        <rect class="ignoto" x="{{ segment.start }}%" width="{{ segment.width }}%" height="34"/>
+        {% endfor %}
+        {% for segment in ribbon.segments if segment.kind == 'item' %}
+        <rect class="voce {{ magnet(segment.plugin) }}" x="{{ segment.start }}%" width="{{ segment.width }}%" height="34"/>
+        {% endfor %}
+        {% for segment in ribbon.segments if segment.kind == 'night' %}
+        <rect class="notte-fondo" x="{{ segment.start }}%" width="{{ segment.width }}%" height="34"/>
+        <rect fill="url(#righe)" x="{{ segment.start }}%" width="{{ segment.width }}%" height="34"/>
+        {% endfor %}
+        <rect class="adesso-segno" x="{{ ribbon.now }}%" width="3" height="34"/>
+      </svg>
+    </div>
+    <div class="ore" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+    <ul class="legenda">
+      {% for plugin in ribbon.plugins %}<li><span class="mag {{ magnet(plugin) }}"></span>{{ plugins_by_id[plugin].name if plugin in plugins_by_id else plugin }}</li>{% endfor %}
+      {% if status.pause_label %}<li><span class="campione notte"></span>Pausa notturna</li>{% endif %}
+      <li><span class="campione adesso"></span>Adesso</li>
+    </ul>
+    {% if not ribbon.predictable %}<p class="nota">Ordine casuale: il quadretto sceglie a caso ad ogni cambio, quindi i prossimi non si possono disegnare.</p>{% endif %}
+    <p class="nota">Prima di ciò che è in onda il nastro resta vuoto: il quadretto non tiene la storia della giornata.</p>
+  </section>
+
+  <section class="sezione" aria-labelledby="dopo-titolo">
+    <h2 id="dopo-titolo">Dopo</h2>
+    <ol class="elenco">
+      {% for entry in status.upcoming %}
+      <li>
+        <span class="mag {{ magnet(entry.item.plugin) }}"></span>
+        <div class="testo"><strong>{{ entry.name }}</strong><small>{{ entry.item.duration_minutes | duration }}</small></div>
+        {% if entry.starts_at %}<span class="ora-prevista">{{ entry.starts_at | moment(now) }}</span>{% endif %}
+      </li>
+      {% else %}
+      <li><div class="testo"><strong>Nessun altro elemento attivo</strong><small><a href="{{ url_for('playlist.index') }}">Vai alla playlist</a></small></div></li>
+      {% endfor %}
+    </ol>
+    {% if status.random_order %}<p class="nota">Ordine casuale: l'elenco mostra gli elementi attivi, non l'ordine in cui usciranno.</p>{% endif %}
+    <p><a href="{{ url_for('playlist.index') }}">Modifica la playlist</a></p>
+  </section>
+</div>
+</div>
+{% endblock %}

@@ -12,7 +12,8 @@
       "type": "choice",
       "label": "Colore del numero",
       "default": "red",
-      "choices": ["red", "blue", "green", "orange", "black"]
+      "choices": ["red", "blue", "green", "orange", "black"],
+      "choice_labels": ["Rosso", "Blu", "Verde", "Arancione", "Nero"]
     }
   ]
 }

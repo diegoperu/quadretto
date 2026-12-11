@@ -19,7 +19,7 @@ from .core.config import default_config
 from .core.errors import AlreadyRunning, QuadrettoError
 from .core.imaging import PANEL_SIZE, prepare
 from .core.lock import exclusive_lock
-from .core.paths import default_data_dir, plugin_data_dir
+from .core.paths import REFRESH_REQUEST_FILE, default_data_dir, plugin_data_dir
 from .core.plugin import RenderContext
 from .core.registry import PluginRegistry
 from .core.runner import Outcome, Runner
@@ -42,11 +42,23 @@ def _build_display(kind: str, data_dir: Path) -> Display:
     return CompositeDisplay(InkyDisplay(), preview)
 
 
+def _consume_request(data_dir: Path) -> bool:
+    """Vero se c'era una richiesta di "aggiorna ora". Va chiamata con il blocco preso: se il pannello è occupato
+    la richiesta resta e l'unità .path riavvia il renderer appena il giro in corso finisce."""
+    try:
+        (data_dir / REFRESH_REQUEST_FILE).unlink()
+    except FileNotFoundError:
+        return False
+    log.info("richiesta di aggiornamento dall'interfaccia web")
+    return True
+
+
 def _run(args: argparse.Namespace) -> int:
     try:
         with exclusive_lock(args.data_dir / LOCK_FILE):
+            force = _consume_request(args.data_dir) or args.force
             runner = Runner(PluginRegistry(), _build_display(args.display, args.data_dir), args.data_dir)
-            result = runner.run_once(datetime.now().astimezone(), force=args.force)
+            result = runner.run_once(datetime.now().astimezone(), force=force)
     except AlreadyRunning as busy:
         log.info("%s", busy)
         return 0

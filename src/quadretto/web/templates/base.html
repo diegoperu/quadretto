@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="it" data-tema="{{ theme }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>{% block title %}{% endblock %} · Quadretto</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='quadretto.css') }}">
+<script src="{{ url_for('static', filename='quadretto.js') }}" defer></script>
+</head>
+<body class="{{ 'con-menu' if g.session_token else 'solo' }}">
+<a class="salta" href="#contenuto">Vai al contenuto</a>
+<header class="sito">
+  <div class="riga-marchio"><p class="marchio">Quadretto</p>{% block stato %}{% endblock %}</div>
+  {% if g.session_token %}
+  <nav class="menu" aria-label="Sezioni">
+    <ul>
+      <li><a href="{{ url_for('now.index') }}"{% if endpoint.startswith('now.') %} aria-current="page"{% endif %}>
+        <span class="icona"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Ora</a></li>
+      <li><a href="{{ url_for('photos.index') }}"{% if endpoint.startswith('photos.') %} aria-current="page"{% endif %}>
+        <span class="icona"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3 3-2.5 4 3.5"/></svg></span>Foto</a></li>
+      <li><a href="{{ url_for('playlist.index') }}"{% if endpoint.startswith('playlist.') %} aria-current="page"{% endif %}>
+        <span class="icona"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></span>Playlist</a></li>
+      <li><a href="{{ url_for('system.index') }}"{% if endpoint.startswith('system.') %} aria-current="page"{% endif %}>
+        <span class="icona"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>Sistema</a></li>
+    </ul>
+  </nav>
+  {% endif %}
+</header>
+<main id="contenuto">
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+  <p class="avviso" role="{{ 'alert' if category == 'errore' else 'status' }}" data-tipo="{{ category }}">{{ message }}</p>
+  {% endfor %}
+{% endwith %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

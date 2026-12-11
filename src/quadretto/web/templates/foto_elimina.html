@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Elimina foto{% endblock %}
+{% block content %}
+<section class="smalto"><h1>Eliminare questa foto?</h1><p class="sotto">Il quadretto non tiene l'originale: dopo l'eliminazione la foto non si può recuperare.</p></section>
+<div class="contenuto">
+  <img class="anteprima-grande" src="{{ url_for('photos.thumbnail', photo_id=photo_id) }}" width="320" height="192" alt="La foto da eliminare">
+  <form class="azioni" method="post" action="{{ url_for('photos.remove', photo_id=photo_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="pericolo" type="submit">Sì, elimina</button>
+    <a class="secondario" href="{{ url_for('photos.index') }}">Annulla</a>
+  </form>
+</div>
+{% endblock %}

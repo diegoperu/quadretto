@@ -1,0 +1,28 @@
+{# Un campo dello schema (manifest o impostazioni generali) come controllo HTML standard. #}
+{% macro field_input(field, value, prefix='') %}
+{% set name = input_name(prefix, field) %}
+<div class="gruppo">
+{% if field.type == 'bool' %}
+  <label class="casella"><input type="checkbox" name="{{ name }}" value="1"{% if value %} checked{% endif %}> {{ field.label }}</label>
+{% elif field.type == 'float' %}
+  <div class="etichetta-riga"><label for="{{ name }}">{{ field.label }}</label><output for="{{ name }}">{{ field | field_value(value) | replace('.', ',') }}</output></div>
+  <input id="{{ name }}" name="{{ name }}" type="range" min="{{ field.minimum }}" max="{{ field.maximum }}" step="0.05" value="{{ field | field_value(value) }}">
+{% else %}
+  <label for="{{ name }}">{{ field.label }}</label>
+  {% if field.type == 'choice' %}
+  <select id="{{ name }}" name="{{ name }}">
+    {% for choice in field.choices %}<option value="{{ choice }}"{% if choice == value %} selected{% endif %}>{{ field.label_for(choice) }}</option>{% endfor %}
+  </select>
+  {% elif field.type == 'int' %}
+  <input id="{{ name }}" name="{{ name }}" type="number" inputmode="numeric" step="1" min="{{ field.minimum | int }}" max="{{ field.maximum | int }}" value="{{ value }}" required>
+  <p class="aiuto">Da {{ field.minimum | int }} a {{ field.maximum | int }}.</p>
+  {% elif field.type == 'date' %}
+  <input id="{{ name }}" name="{{ name }}" type="date" value="{{ value }}" required>
+  {% elif field.type == 'time' %}
+  <input id="{{ name }}" name="{{ name }}" type="time" value="{{ value }}" required>
+  {% else %}
+  <input id="{{ name }}" name="{{ name }}" type="text" maxlength="{{ field.max_length }}" value="{{ value }}">
+  {% endif %}
+{% endif %}
+</div>
+{% endmacro %}

@@ -21,7 +21,7 @@ def read_json(path: Path, max_bytes: int) -> Any:
     return json.loads(raw.decode("utf-8"))
 
 
-def write_atomic(path: Path, write: Callable[[BinaryIO], None]) -> None:
+def write_atomic(path: Path, write: Callable[[BinaryIO], None], mode: int = FILE_MODE) -> None:
     """Scrive su un temporaneo nella stessa cartella e poi sostituisce: mai un file a metà."""
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
@@ -31,12 +31,12 @@ def write_atomic(path: Path, write: Callable[[BinaryIO], None]) -> None:
             write(handle)
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, FILE_MODE)
+        os.chmod(temporary, mode)
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
 
-def write_json(path: Path, data: Any) -> None:
+def write_json(path: Path, data: Any, mode: int = FILE_MODE) -> None:
     encoded = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
-    write_atomic(path, lambda handle: handle.write(encoded))
+    write_atomic(path, lambda handle: handle.write(encoded), mode)

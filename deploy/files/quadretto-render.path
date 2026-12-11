@@ -1,0 +1,10 @@
+[Unit]
+Description=Quadretto: "aggiorna ora" richiesto dall'interfaccia web
+
+[Path]
+# Il renderer consuma il file sotto il suo blocco; se il pannello era occupato il file resta e il renderer riparte.
+PathExists=/var/lib/quadretto/refresh-request
+Unit=quadretto-render.service
+
+[Install]
+WantedBy=paths.target

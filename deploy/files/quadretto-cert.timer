@@ -1,0 +1,10 @@
+[Unit]
+Description=Quadretto: controlla il certificato HTTPS all'avvio e ogni settimana
+
+[Timer]
+OnBootSec=2min
+OnCalendar=weekly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

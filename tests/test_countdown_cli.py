@@ -49,6 +49,25 @@ class CliTest(TempDirTestCase):
         with Image.open(data / "current.png") as preview:
             self.assertEqual(preview.size, PANEL_SIZE)
 
+    def test_refresh_request_from_the_web_forces_a_change_and_is_consumed(self):
+        tomorrow_year = dt.date.today().year + 1
+        data = self.tmp / "data"
+        save_config(data / "settings.json", config_with(
+            item("a", "countdown", settings={"date": f"{tomorrow_year}-01-01"}),
+            item("b", "countdown", settings={"date": f"{tomorrow_year}-02-01"}),
+        ))
+        with self.assertLogs("quadretto", "INFO"):
+            main(["--data-dir", str(data), "run", "--display", "png"])
+        first = (data / "state.json").read_text(encoding="utf-8")
+        self.assertIn('"current_item": "a"', first)
+        # Senza richiesta l'elemento corrente non è scaduto: nessun cambio (e comunque meno di 180 s).
+        (data / "refresh-request").write_text("x", encoding="ascii")
+        with self.assertLogs("quadretto", "INFO") as logs:
+            main(["--data-dir", str(data), "run", "--display", "png"])
+        self.assertFalse((data / "refresh-request").exists())
+        self.assertTrue(any("richiesta di aggiornamento" in line for line in logs.output))
+        self.assertTrue(any("180 s" in line for line in logs.output))
+
     def test_preview_rejects_bad_settings(self):
         out = self.tmp / "x.png"
         for settings in ('{"date": "domani"}', "{", '{"unknown": 1}'):

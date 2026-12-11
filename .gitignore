@@ -25,3 +25,4 @@ CLAUDE.md
 DOMANDE.md
 deploy/local/
 .claude/
+.impeccable/config.local.json

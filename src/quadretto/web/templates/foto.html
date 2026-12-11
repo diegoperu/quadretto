@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Foto{% endblock %}
+{% block content %}
+<section class="smalto" aria-labelledby="foto-titolo">
+  <h1 id="foto-titolo">Foto</h1>
+  <p class="sotto">{{ ids | length }} foto sul quadretto.</p>
+  {% for item, order in photo_rows %}
+  <p class="sotto">{{ photo_name }} ({{ item.duration_minutes | duration }}{% if not item.enabled %}, spento{% endif %}){% if order %}: {{ order }}{% endif %} · <a href="{{ url_for('playlist.item', item_id=item.id) }}">cambia</a></p>
+  {% endfor %}
+</section>
+<div class="contenuto">
+  <section class="sezione" aria-labelledby="foto-etichetta">
+    <form class="modulo" method="post" action="{{ url_for('photos.upload') }}" enctype="multipart/form-data" data-carica>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="gruppo">
+        <label id="foto-etichetta" for="foto">Aggiungi una o più foto</label>
+        <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+        <p class="aiuto">JPEG, PNG o WebP, al massimo 25 MB ciascuna. Le verticali vengono mostrate intere con i bordi sfocati, le orizzontali ritagliate al centro. Il quadretto tiene solo la versione pronta, non l'originale.</p>
+      </div>
+      <progress class="avanzamento" max="100" value="0" hidden></progress>
+      <p class="nota" data-esito role="status"></p>
+      <button class="primario" type="submit">Carica</button>
+    </form>
+  </section>
+  <section class="sezione" aria-labelledby="libreria-titolo">
+    <h2 id="libreria-titolo">Le foto del quadretto</h2>
+    <ul class="griglia">
+      {% for photo_id in ids %}
+      <li>
+        <a href="{{ url_for('photos.full', photo_id=photo_id) }}"><img src="{{ url_for('photos.thumbnail', photo_id=photo_id) }}" width="320" height="192" loading="lazy" alt="Foto {{ loop.revindex }} di {{ ids | length }}"></a>
+        <a class="elimina" href="{{ url_for('photos.confirm_remove', photo_id=photo_id) }}">Elimina<span class="nascosto"> la foto {{ loop.revindex }}</span></a>
+      </li>
+      {% else %}
+      <li><p>Nessuna foto: caricane una per vederla sul quadretto.</p></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

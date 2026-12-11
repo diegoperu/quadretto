@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Sistema{% endblock %}
+{% block content %}
+<section class="smalto" aria-labelledby="sistema-titolo">
+  <h1 id="sistema-titolo">Sistema</h1>
+  <p class="sotto">Stato del quadretto, sicurezza e aspetto dell'interfaccia.</p>
+</section>
+<div class="contenuto modulo-largo">
+  <section class="sezione" aria-labelledby="stato-titolo">
+    <h2 id="stato-titolo">Stato</h2>
+    <dl class="dati">
+      <dt>Nome</dt><dd>{{ info.hostname }}.local</dd>
+      <dt>Acceso da</dt><dd>{{ info.uptime_seconds | uptime }}</dd>
+      <dt>Temperatura</dt><dd>{{ (info.temperature_c | decimal) ~ ' °C' if info.temperature_c is not none else 'non disponibile' }}</dd>
+      <dt>Memoria libera</dt><dd>{% if info.memory_available_mb is not none %}{{ info.memory_available_mb }} MB su {{ info.memory_total_mb }} MB{% else %}non disponibile{% endif %}</dd>
+      <dt>Spazio libero</dt><dd>{% if info.disk_free_mb is not none %}{{ (info.disk_free_mb / 1024) | decimal }} GB su {{ (info.disk_total_mb / 1024) | decimal }} GB{% else %}non disponibile{% endif %}</dd>
+      <dt>Foto</dt><dd>{{ photo_count }}</dd>
+      <dt>Ultimo aggiornamento del pannello</dt><dd>{{ state.refreshed_at | moment }}</dd>
+      <dt>Ultimo problema</dt><dd>{{ state.last_error or 'nessuno' }}</dd>
+    </dl>
+  </section>
+
+  <section class="sezione" aria-labelledby="tema-titolo">
+    <h2 id="tema-titolo">Tema</h2>
+    <form class="modulo" method="post" action="{{ url_for('system.theme') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="scelte" role="radiogroup" aria-labelledby="tema-titolo">
+        {% for value in themes %}
+        <label class="casella"><input type="radio" name="tema" value="{{ value }}"{% if value == theme %} checked{% endif %}> {{ {'auto': 'Come il dispositivo', 'chiaro': 'Chiaro', 'scuro': 'Scuro'}[value] }}</label>
+        {% endfor %}
+      </div>
+      <button class="secondario" type="submit">Salva</button>
+    </form>
+  </section>
+
+  <section class="sezione" aria-labelledby="cert-titolo">
+    <h2 id="cert-titolo">Certificato di sicurezza</h2>
+    <p>Se il telefono chiede di accettare il certificato, l'impronta SHA-256 che mostra deve essere questa:</p>
+    <p class="scheda"><code>{{ info.certificate_sha256 or 'non disponibile' }}</code></p>
+  </section>
+
+  <section class="sezione" aria-labelledby="password-titolo">
+    <h2 id="password-titolo">Password</h2>
+    <form class="modulo" method="post" action="{{ url_for('system.change_password') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="gruppo"><label for="attuale">Password attuale</label>
+        <input id="attuale" name="attuale" type="password" autocomplete="current-password" required maxlength="128"></div>
+      <div class="gruppo"><label for="nuova">Nuova password</label>
+        <input id="nuova" name="nuova" type="password" autocomplete="new-password" required minlength="10" maxlength="128">
+        <p class="aiuto">Almeno 10 caratteri: una frase lunga va benissimo.</p></div>
+      <div class="gruppo"><label for="ripeti">Ripeti la nuova password</label>
+        <input id="ripeti" name="ripeti" type="password" autocomplete="new-password" required minlength="10" maxlength="128"></div>
+      <button class="primario" type="submit">Cambia password</button>
+    </form>
+  </section>
+
+  <section class="sezione" aria-labelledby="dispositivi-titolo">
+    <h2 id="dispositivi-titolo">Dispositivi</h2>
+    <p>Dispositivi con l'accesso aperto: {{ session_count }}.</p>
+    <div class="azioni">
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="secondario" type="submit">Esci da questo dispositivo</button>
+      </form>
+      <form method="post" action="{{ url_for('system.logout_everywhere') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="pericolo" type="submit">Esci da tutti i dispositivi</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

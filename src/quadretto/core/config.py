@@ -25,7 +25,10 @@ MAX_SETTINGS_BYTES = 256 * 1024
 ITEM_ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 PLUGIN_ID_PATTERN = re.compile(r"[a-z][a-z0-9_]{1,31}")
 
-ORDER_FIELDS = (Field("order", "choice", "Ordine", "sequential", choices=("sequential", "random")),)
+ORDER_FIELDS = (Field(
+    "order", "choice", "Ordine delle schermate", "sequential",
+    choices=("sequential", "random"), choice_labels=("In ordine", "A caso"),
+),)
 NIGHT_PAUSE_FIELDS = (
     Field("enabled", "bool", "Pausa notturna", True),
     Field("start", "time", "Inizio pausa", "23:00"),

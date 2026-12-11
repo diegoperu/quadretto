@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_campi.html" import field_input %}
+{% block title %}{{ info.name if info else item.plugin }}{% endblock %}
+{% block content %}
+<section class="smalto" aria-labelledby="elemento-titolo">
+  <p><a class="indietro" href="{{ url_for('playlist.index') }}"><svg class="icona-testo" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Playlist</a></p>
+  <h1 id="elemento-titolo">{{ info.name if info else item.plugin }}</h1>
+  {% if info %}<p class="sotto">{{ info.description }}</p>{% endif %}
+</section>
+<div class="contenuto modulo-largo">
+  {% if info %}
+  <form class="modulo" method="post" action="{{ url_for('playlist.item', item_id=item.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for field in item_fields %}{{ field_input(field, item | attr(field.key)) }}{% endfor %}
+    {% for field in info.fields %}{{ field_input(field, item.settings.get(field.key, field.default), prefix) }}{% endfor %}
+    <button class="primario" type="submit">Salva</button>
+  </form>
+  {% else %}
+  <p class="avviso errore avviso-in-pagina" role="alert">Il modulo di questo elemento non è installato: puoi solo toglierlo dalla playlist.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('playlist.remove', item_id=item.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="pericolo" type="submit">Togli dalla playlist</button>
+  </form>
+</div>
+{% endblock %}

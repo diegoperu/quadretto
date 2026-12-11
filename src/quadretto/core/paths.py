@@ -7,6 +7,8 @@ from pathlib import Path
 
 DEFAULT_DATA_DIR = "/var/lib/quadretto"
 DATA_DIR_VARIABLE = "QUADRETTO_DATA_DIR"
+# Scritto dall'interfaccia web per "aggiorna ora"; lo consuma il renderer (avviato da un'unità systemd .path).
+REFRESH_REQUEST_FILE = "refresh-request"
 
 
 def default_data_dir() -> Path:

@@ -34,6 +34,13 @@ class Field:
     maximum: float | None = None
     max_length: int | None = None
     choices: tuple[str, ...] = ()
+    # Nomi da mostrare per le scelte (D31), nello stesso ordine di `choices`; vuoto = si mostra il valore.
+    choice_labels: tuple[str, ...] = ()
+
+    def label_for(self, choice: str) -> str:
+        if self.choice_labels and choice in self.choices:
+            return self.choice_labels[self.choices.index(choice)]
+        return choice
 
     def validate(self, value: Any) -> Any:
         try:
@@ -110,6 +117,8 @@ _VALIDATORS: dict[str, Callable[[Field, Any], Any]] = {
 }
 
 _COMMON_KEYS = {"key", "type", "label", "default"}
+# Chiavi facoltative per tipo: i manifest che non le usano continuano a valere.
+_OPTIONAL_KEYS = {"choice": {"choice_labels"}}
 _EXTRA_KEYS = {
     "string": {"max_length"},
     "int": {"minimum", "maximum"},
@@ -128,7 +137,8 @@ def parse_field(raw: Any) -> Field:
     kind = raw.get("type")
     if not isinstance(kind, str) or kind not in _EXTRA_KEYS:
         raise SettingsError("campo: tipo sconosciuto")
-    if set(raw) != _COMMON_KEYS | _EXTRA_KEYS[kind]:
+    required = _COMMON_KEYS | _EXTRA_KEYS[kind]
+    if not required <= set(raw) <= required | _OPTIONAL_KEYS.get(kind, set()):
         raise SettingsError(f"campo di tipo {kind}: chiavi mancanti o in più")
 
     key, label = raw["key"], raw["label"]
@@ -158,6 +168,16 @@ def parse_field(raw: Any) -> Field:
         ):
             raise SettingsError(f"campo {key}: elenco di scelte non valido")
         limits = {"choices": tuple(choices)}
+        labels = raw.get("choice_labels", [])
+        if labels:
+            if (
+                not isinstance(labels, list)
+                or len(labels) != len(choices)
+                or not all(isinstance(item, str) and 0 < len(item) <= MAX_LABEL_LENGTH for item in labels)
+                or any(unicodedata.category(char).startswith("C") for item in labels for char in item)
+            ):
+                raise SettingsError(f"campo {key}: nomi delle scelte non validi")
+            limits["choice_labels"] = tuple(labels)
 
     field = Field(key=key, type=kind, label=label, default=raw["default"], **limits)
     field.validate(field.default)

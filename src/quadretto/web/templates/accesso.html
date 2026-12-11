@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Accesso{% endblock %}
+{% block content %}
+<section class="smalto"><h1>Entra nel quadretto</h1><p class="sotto">Usa la password condivisa in famiglia.</p></section>
+<div class="contenuto">
+{% if unavailable %}
+<p class="avviso errore avviso-in-pagina" role="alert">La password non è ancora stata impostata. Chiedi a chi gestisce il quadretto.</p>
+{% else %}
+<form class="modulo" method="post" action="{{ url_for('auth.login') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="gruppo">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" autofocus>
+  </div>
+  {% if error %}<p class="avviso errore avviso-in-pagina" role="alert">{{ error }}</p>{% endif %}
+  <button class="primario" type="submit">Entra</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

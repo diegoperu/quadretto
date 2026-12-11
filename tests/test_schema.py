@@ -75,5 +75,36 @@ class ManifestFieldTest(unittest.TestCase):
                 parse_field(raw)
 
 
+class ChoiceLabelsTest(unittest.TestCase):
+    BASE = {"key": "c", "type": "choice", "label": "C", "default": "a", "choices": ["a", "b"]}
+
+    def test_labels_are_optional_and_looked_up_by_value(self):
+        plain = parse_field(self.BASE)
+        self.assertEqual(plain.label_for("a"), "a")
+        labelled = parse_field({**self.BASE, "choice_labels": ["Uno", "Due"]})
+        self.assertEqual((labelled.label_for("a"), labelled.label_for("b")), ("Uno", "Due"))
+        self.assertEqual(labelled.label_for("zzz"), "zzz")
+        self.assertEqual(labelled.validate("b"), "b")
+
+    def test_malformed_labels_are_rejected(self):
+        for labels in (["Uno"], ["Uno", "Due", "Tre"], ["Uno", 2], ["Uno", ""], "Uno,Due", ["Uno", "D\nue"],
+                       ["Uno", "x" * 101]):
+            with self.subTest(labels=labels), self.assertRaises(SettingsError):
+                parse_field({**self.BASE, "choice_labels": labels})
+
+    def test_labels_only_for_choices(self):
+        with self.assertRaises(SettingsError):
+            parse_field({"key": "n", "type": "bool", "label": "N", "default": True, "choice_labels": ["x"]})
+
+    def test_installed_manifests_label_every_choice(self):
+        from quadretto.core.registry import PluginRegistry
+
+        for info in PluginRegistry().available().values():
+            for field in info.fields:
+                if field.type == "choice":
+                    with self.subTest(plugin=info.id, field=field.key):
+                        self.assertEqual(len(field.choice_labels), len(field.choices))
+
+
 if __name__ == "__main__":
     unittest.main()

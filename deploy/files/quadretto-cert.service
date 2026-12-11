@@ -1,0 +1,14 @@
+[Unit]
+Description=Quadretto: certificato HTTPS (rinnovo e cambio di indirizzo)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/quadretto-cert
+ProtectSystem=strict
+ReadWritePaths=/etc/quadretto-web
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes

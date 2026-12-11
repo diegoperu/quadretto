@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_campi.html" import field_input %}
+{% block title %}Playlist{% endblock %}
+{% block content %}
+<section class="smalto" aria-labelledby="playlist-titolo">
+  <h1 id="playlist-titolo">Playlist</h1>
+  <p class="sotto">Cosa mostra il quadretto, per quanto tempo e in che ordine.</p>
+</section>
+<div class="contenuto modulo-largo">
+  <section class="sezione" aria-labelledby="elementi-titolo">
+    <h2 id="elementi-titolo">In rotazione</h2>
+    <ol class="elenco">
+      {% for item in config.items %}
+      {% set info = plugins.get(item.plugin) %}
+      {% set name = info.name if info else item.plugin %}
+      <li>
+        <span class="mag {{ magnet(item.plugin) }}"></span>
+        <div class="testo">
+          <strong><a href="{{ url_for('playlist.item', item_id=item.id) }}">{{ name }}</a></strong>
+          <small>{{ item.duration_minutes | duration }}{% if not item.enabled %} · <span class="etichetta-stato">spento</span>{% endif %}</small>
+        </div>
+        <form method="post" action="{{ url_for('playlist.move', item_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="piccolo" type="submit" name="direzione" value="su" aria-label="Sposta {{ name }} più in alto"{% if loop.first %} disabled{% endif %}>Su</button>
+          <button class="piccolo" type="submit" name="direzione" value="giu" aria-label="Sposta {{ name }} più in basso"{% if loop.last %} disabled{% endif %}>Giù</button>
+        </form>
+      </li>
+      {% else %}
+      <li><div class="testo"><strong>La playlist è vuota</strong><small>Aggiungi un modulo qui sotto.</small></div></li>
+      {% endfor %}
+    </ol>
+    {% if config.items | length < max_items %}
+    <form class="modulo" method="post" action="{{ url_for('playlist.add') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="gruppo">
+        <label for="plugin">Aggiungi un modulo</label>
+        <select id="plugin" name="plugin">
+          {% for info in plugins.values() %}<option value="{{ info.id }}">{{ info.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="secondario" type="submit">Aggiungi</button>
+    </form>
+    {% else %}
+    <p class="nota">La playlist ha già {{ max_items }} elementi, il massimo.</p>
+    {% endif %}
+  </section>
+
+  <section class="sezione" aria-labelledby="rotazione-titolo">
+    <h2 id="rotazione-titolo">Ordine e pausa notturna</h2>
+    <form class="modulo" method="post" action="{{ url_for('playlist.general') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {{ field_input(order_fields[0], config.order) }}
+      {% for field in pause_fields %}{{ field_input(field, config.night_pause | attr(field.key), 'pausa_') }}{% endfor %}
+      <p class="nota">Durante la pausa il pannello resta fermo (e si aggiorna comunque una volta al giorno, come chiede il produttore).</p>
+      <button class="primario" type="submit">Salva</button>
+    </form>
+  </section>
+
+  <section class="sezione" aria-labelledby="pannello-titolo">
+    <h2 id="pannello-titolo">Regolazioni del pannello</h2>
+    <form class="modulo" method="post" action="{{ url_for('playlist.panel') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for field in display_fields %}{{ field_input(field, config.display | attr(field.key)) }}{% endfor %}
+      <p class="nota">Si vedono al prossimo cambio di immagine.</p>
+      <button class="primario" type="submit">Salva</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

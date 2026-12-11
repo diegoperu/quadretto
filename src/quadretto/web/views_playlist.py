@@ -1,0 +1,168 @@
+"""Pagina "Playlist": moduli in rotazione, durata e ordine, pausa notturna, regolazioni del pannello.
+
+I moduli di impostazione dei plugin sono generati dallo schema del manifest: un plugin nuovo non tocca questo file.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import replace
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from werkzeug.exceptions import NotFound
+
+from ..core.config import (
+    DISPLAY_FIELDS,
+    ITEM_FIELDS,
+    MAX_ITEMS,
+    NIGHT_PAUSE_FIELDS,
+    ORDER_FIELDS,
+    Config,
+    DisplaySettings,
+    NightPause,
+    PlaylistItem,
+)
+from ..core.errors import PluginError, SettingsError
+from ..core.schema import validate_settings
+from .forms import read_fields
+from .services import services
+
+blueprint = Blueprint("playlist", __name__)
+PLUGIN_PREFIX = "s_"
+
+
+def _item(config: Config, item_id: str) -> PlaylistItem:
+    found = next((item for item in config.items if item.id == item_id), None)
+    if found is None:
+        raise NotFound()
+    return found
+
+
+def _done(message: str, target: str = "playlist.index", **values):
+    flash(message, "ok")
+    return redirect(url_for(target, **values), code=303)
+
+
+def _rejected(errors: dict[str, str], target: str = "playlist.index", **values):
+    for message in errors.values():
+        flash(message, "errore")
+    return redirect(url_for(target, **values), code=303)
+
+
+@blueprint.get("/playlist")
+def index():
+    app_services = services()
+    return render_template(
+        "playlist.html",
+        config=app_services.settings.load(),
+        plugins=app_services.registry.available(),
+        max_items=MAX_ITEMS,
+        order_fields=ORDER_FIELDS,
+        pause_fields=NIGHT_PAUSE_FIELDS,
+        display_fields=DISPLAY_FIELDS,
+    )
+
+
+@blueprint.post("/playlist/generale")
+def general():
+    order, errors = read_fields(ORDER_FIELDS, request.form)
+    pause, pause_errors = read_fields(NIGHT_PAUSE_FIELDS, request.form, "pausa_")
+    errors.update(pause_errors)
+    if errors:
+        return _rejected(errors)
+    services().settings.update(
+        lambda config: replace(config, order=order["order"], night_pause=NightPause(**pause))
+    )
+    return _done("Rotazione salvata.")
+
+
+@blueprint.post("/playlist/pannello")
+def panel():
+    values, errors = read_fields(DISPLAY_FIELDS, request.form)
+    if errors:
+        return _rejected(errors)
+    services().settings.update(lambda config: replace(config, display=DisplaySettings(**values)))
+    return _done("Regolazioni del pannello salvate. Si vedranno al prossimo cambio di immagine.")
+
+
+@blueprint.post("/playlist/aggiungi")
+def add():
+    app_services = services()
+    plugin_id = request.form.get("plugin", "")
+    try:
+        info = app_services.registry.info(plugin_id)
+    except PluginError:
+        return _rejected({"plugin": "Modulo sconosciuto."})
+    new_item = PlaylistItem(
+        id=f"{info.id[:20]}-{secrets.token_hex(3)}".replace("_", "-"),
+        plugin=info.id,
+        enabled=True,
+        duration_minutes=60,
+        settings=validate_settings(info.fields, {}),
+    )
+
+    def append(config: Config) -> Config:
+        if len(config.items) >= MAX_ITEMS:
+            raise SettingsError(f"La playlist ha già {MAX_ITEMS} elementi.")
+        return replace(config, items=(*config.items, new_item))
+
+    try:
+        app_services.settings.update(append)
+    except SettingsError as error:
+        return _rejected({"items": str(error)})
+    return _done(f"Aggiunto: {info.name}. Controlla le sue impostazioni.", "playlist.item", item_id=new_item.id)
+
+
+@blueprint.post("/playlist/<item_id>/sposta")
+def move(item_id: str):
+    step = {"su": -1, "giu": 1}.get(request.form.get("direzione", ""))
+    if step is None:
+        return _rejected({"direzione": "Direzione non valida."})
+
+    def shift(config: Config) -> Config:
+        items = list(config.items)
+        position = items.index(_item(config, item_id))
+        target = position + step
+        if 0 <= target < len(items):
+            items[position], items[target] = items[target], items[position]
+        return replace(config, items=tuple(items))
+
+    services().settings.update(shift)
+    return redirect(url_for("playlist.index"), code=303)
+
+
+@blueprint.post("/playlist/<item_id>/elimina")
+def remove(item_id: str):
+    def drop(config: Config) -> Config:
+        _item(config, item_id)
+        return replace(config, items=tuple(item for item in config.items if item.id != item_id))
+
+    services().settings.update(drop)
+    return _done("Elemento tolto dalla playlist.")
+
+
+@blueprint.route("/playlist/<item_id>", methods=["GET", "POST"])
+def item(item_id: str):
+    app_services = services()
+    current = _item(app_services.settings.load(), item_id)
+    info = app_services.registry.available().get(current.plugin)
+    if request.method == "GET":
+        return render_template("elemento.html", item=current, info=info, item_fields=ITEM_FIELDS,
+                               prefix=PLUGIN_PREFIX)
+    if info is None:
+        return _rejected({"plugin": "Il modulo di questo elemento non è installato."}, "playlist.item",
+                         item_id=item_id)
+
+    common, errors = read_fields(ITEM_FIELDS, request.form)
+    settings, setting_errors = read_fields(info.fields, request.form, PLUGIN_PREFIX)
+    errors.update(setting_errors)
+    if errors:
+        return _rejected(errors, "playlist.item", item_id=item_id)
+
+    def save(config: Config) -> Config:
+        old = _item(config, item_id)
+        updated = replace(old, settings=settings, **common)
+        return replace(config, items=tuple(updated if entry.id == item_id else entry for entry in config.items))
+
+    app_services.settings.update(save)
+    return _done("Impostazioni salvate.")

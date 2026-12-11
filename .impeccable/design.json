@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T13:25:46+00:00",
+  "title": "Design System: Quadretto",
+  "extensions": {
+    "colorMeta": {
+      "smalto": {
+        "role": "primary",
+        "displayName": "Smalto azzurro",
+        "canonical": "#bfdcea",
+        "dark": "#1e2326",
+        "cssVar": "--smalto",
+        "tonalRamp": [
+          "#1b2a32",
+          "#214e64",
+          "#2f6f8e",
+          "#3c90b8",
+          "#65abcd",
+          "#93c4dc",
+          "#c2ddeb",
+          "#eef4f6"
+        ]
+      },
+      "pagina": {
+        "role": "neutral",
+        "displayName": "Bianco smalto",
+        "canonical": "#fbfaf7",
+        "dark": "#121416",
+        "cssVar": "--pagina",
+        "tonalRamp": [
+          "#2e2a1f",
+          "#584d2c",
+          "#7e6e3f",
+          "#a38f52",
+          "#bbaa77",
+          "#cfc3a0",
+          "#e4ddc9",
+          "#f5f4f0"
+        ]
+      },
+      "superficie": {
+        "role": "neutral",
+        "displayName": "Superficie",
+        "canonical": "#ffffff",
+        "dark": "#1a1d20",
+        "cssVar": "--superficie",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "vuoto": {
+        "role": "neutral",
+        "displayName": "Vuoto",
+        "canonical": "#e6ecef",
+        "dark": "#26292d",
+        "cssVar": "--vuoto",
+        "tonalRamp": [
+          "#21282b",
+          "#344751",
+          "#4a6573",
+          "#608395",
+          "#83a0af",
+          "#a8bdc7",
+          "#cdd9df",
+          "#f1f3f4"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Inchiostro",
+        "canonical": "#1e2a33",
+        "dark": "#eaf1f5",
+        "cssVar": "--ink",
+        "tonalRamp": [
+          "#20272c",
+          "#314553",
+          "#466277",
+          "#5b7f9a",
+          "#7f9db3",
+          "#a5baca",
+          "#ccd8e1",
+          "#f0f3f4"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Inchiostro 2",
+        "canonical": "#4a5862",
+        "dark": "#a9b8c2",
+        "cssVar": "--ink-2",
+        "tonalRamp": [
+          "#232729",
+          "#39444c",
+          "#51616c",
+          "#697d8b",
+          "#8b9ba7",
+          "#aeb9c2",
+          "#d1d7dc",
+          "#f1f2f3"
+        ]
+      },
+      "linea": {
+        "role": "neutral",
+        "displayName": "Linea",
+        "canonical": "#d9e2e7",
+        "dark": "#2e3337",
+        "cssVar": "--linea",
+        "tonalRamp": [
+          "#21282b",
+          "#334751",
+          "#496474",
+          "#5f8296",
+          "#82a0b0",
+          "#a7bcc8",
+          "#cdd9df",
+          "#f1f3f4"
+        ]
+      },
+      "linea-forte": {
+        "role": "neutral",
+        "displayName": "Linea forte",
+        "canonical": "#7c8d99",
+        "dark": "#6b7c88",
+        "cssVar": "--linea-forte",
+        "tonalRamp": [
+          "#232729",
+          "#3a444b",
+          "#53606a",
+          "#6b7d8a",
+          "#8c9ba6",
+          "#afb9c0",
+          "#d1d7db",
+          "#f1f2f3"
+        ]
+      },
+      "accento": {
+        "role": "functional",
+        "displayName": "Accento",
+        "canonical": "#2f5fd0",
+        "dark": "#8fb0ff",
+        "cssVar": "--accento",
+        "tonalRamp": [
+          "#182035",
+          "#18316c",
+          "#23469a",
+          "#2d5bc8",
+          "#597fd9",
+          "#8ba5e5",
+          "#bcccf0",
+          "#edf0f7"
+        ]
+      },
+      "accento-smalto": {
+        "role": "functional",
+        "displayName": "Accento smalto",
+        "canonical": "#2650b8",
+        "dark": "#8fb0ff",
+        "cssVar": "--accento-smalto",
+        "tonalRamp": [
+          "#172035",
+          "#17306e",
+          "#20449c",
+          "#2a58cb",
+          "#567ddc",
+          "#89a4e7",
+          "#bbcbf1",
+          "#edf0f7"
+        ]
+      },
+      "primario-bg": {
+        "role": "primary",
+        "displayName": "Fondo primario",
+        "canonical": "#1e2a33",
+        "dark": "#eaf1f5",
+        "cssVar": "--primario-bg",
+        "tonalRamp": [
+          "#20272c",
+          "#314553",
+          "#466277",
+          "#5b7f9a",
+          "#7f9db3",
+          "#a5baca",
+          "#ccd8e1",
+          "#f0f3f4"
+        ]
+      },
+      "primario-ink": {
+        "role": "primary",
+        "displayName": "Testo primario",
+        "canonical": "#fbfaf7",
+        "dark": "#121416",
+        "cssVar": "--primario-ink",
+        "tonalRamp": [
+          "#2e2a1f",
+          "#584d2c",
+          "#7e6e3f",
+          "#a38f52",
+          "#bbaa77",
+          "#cfc3a0",
+          "#e4ddc9",
+          "#f5f4f0"
+        ]
+      },
+      "ok": {
+        "role": "functional",
+        "displayName": "Ok",
+        "canonical": "#1f7a45",
+        "dark": "#4cc783",
+        "cssVar": "--ok",
+        "tonalRamp": [
+          "#193424",
+          "#1b6a3c",
+          "#269655",
+          "#32c36e",
+          "#5cd68f",
+          "#8de2b1",
+          "#beeed2",
+          "#eef7f2"
+        ]
+      },
+      "errore": {
+        "role": "functional",
+        "displayName": "Errore",
+        "canonical": "#b3321f",
+        "dark": "#ff8a73",
+        "cssVar": "--errore",
+        "tonalRamp": [
+          "#361a16",
+          "#712014",
+          "#a12d1c",
+          "#d13a24",
+          "#e16451",
+          "#ea9285",
+          "#f3c1b9",
+          "#f8eeed"
+        ]
+      },
+      "m-red": {
+        "role": "magnet",
+        "displayName": "Calamita rossa",
+        "canonical": "#d9412b",
+        "dark": "#ff6b52",
+        "cssVar": "--m-red",
+        "tonalRamp": [
+          "#361a16",
+          "#702014",
+          "#a02d1d",
+          "#d03b25",
+          "#e06452",
+          "#e99286",
+          "#f3c1ba",
+          "#f8eeed"
+        ]
+      },
+      "m-blue": {
+        "role": "magnet",
+        "displayName": "Calamita blu",
+        "canonical": "#2f5fd0",
+        "dark": "#6e93f5",
+        "cssVar": "--m-blue",
+        "tonalRamp": [
+          "#182035",
+          "#18316c",
+          "#23469a",
+          "#2d5bc8",
+          "#597fd9",
+          "#8ba5e5",
+          "#bcccf0",
+          "#edf0f7"
+        ]
+      },
+      "m-yellow": {
+        "role": "magnet",
+        "displayName": "Calamita gialla",
+        "canonical": "#f2c230",
+        "dark": "#f2c230",
+        "cssVar": "--m-yellow",
+        "tonalRamp": [
+          "#3a3012",
+          "#7d6008",
+          "#b2880b",
+          "#e6b10e",
+          "#f3c63f",
+          "#f7d779",
+          "#fae8b2",
+          "#f9f6ec"
+        ]
+      },
+      "m-green": {
+        "role": "magnet",
+        "displayName": "Calamita verde",
+        "canonical": "#2e9e5b",
+        "dark": "#4cc783",
+        "cssVar": "--m-green",
+        "tonalRamp": [
+          "#1a3324",
+          "#1e673b",
+          "#2b9254",
+          "#37be6d",
+          "#61d18e",
+          "#90dfb0",
+          "#c0edd2",
+          "#eef6f1"
+        ]
+      },
+      "m-orange": {
+        "role": "magnet",
+        "displayName": "Calamita arancio",
+        "canonical": "#ee7b2a",
+        "dark": "#ff9a4d",
+        "cssVar": "--m-orange",
+        "tonalRamp": [
+          "#3a2313",
+          "#7b380a",
+          "#af500e",
+          "#e36812",
+          "#f08a42",
+          "#f4ad7b",
+          "#f9d0b3",
+          "#f9f1ec"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "Wordmark \"Quadretto\" in the header."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page title in the enamel band."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "\"Now showing\" title beside the large magnet on Ora."
+      },
+      "section-label": {
+        "displayName": "Section label",
+        "purpose": "Uppercase h2 of each section; the real heading, never an eyebrow."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text."
+      },
+      "body-strong": {
+        "displayName": "Body strong",
+        "purpose": "Row names, form labels, definition values."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "All button labels."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "Help text and notes, ink-2."
+      },
+      "nav-label": {
+        "displayName": "Nav label",
+        "purpose": "Phone tab bar labels (1.0625rem in the desktop sidebar)."
+      }
+    },
+    "themes": [
+      {
+        "name": "chiaro",
+        "selector": ":root"
+      },
+      {
+        "name": "scuro",
+        "selector": ":root[data-tema=\"scuro\"]"
+      },
+      {
+        "name": "auto",
+        "selector": ":root[data-tema=\"auto\"] + @media (prefers-color-scheme: dark)"
+      }
+    ],
+    "shadows": [
+      {
+        "name": "magnet-lip",
+        "value": "inset 0 -3px 0 rgba(0, 0, 0, 0.18)",
+        "purpose": "Enamel edge on magnet squares (not on legend swatches)."
+      },
+      {
+        "name": "frame-ring",
+        "value": "0 0 0 3px var(--pagina)",
+        "purpose": "Rim around the 5:3 panel preview on the enamel band."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "transform 120ms ease, filter 120ms ease",
+        "purpose": "Button hover brightness(1.08) and active scale(0.98); off under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "two-column-data",
+        "value": "560px"
+      },
+      {
+        "name": "desktop-sidebar",
+        "value": "900px"
+      }
+    ],
+    "focusRing": "3px solid var(--accento), offset 2px, radius 6px",
+    "layout": {
+      "sidebarWidth": "232px",
+      "mainMaxPhone": "720px",
+      "mainMaxDesktop": "1080px",
+      "formMaxDesktop": "520px",
+      "loginMaxDesktop": "480px",
+      "phoneBottomReserve": "calc(84px + env(safe-area-inset-bottom))"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action of a form or of the Ora band (Aggiorna ora, Salva).",
+      "html": "<button class=\"ds-primario\">Aggiorna ora</button>",
+      "css": ".ds-primario{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:16px;border:2px solid transparent;font:800 1.0625rem/1 Nunito, ui-rounded, sans-serif;cursor:pointer;transition:transform 120ms ease, filter 120ms ease;background:#1e2a33;color:#fbfaf7;} .ds-primario:hover{filter:brightness(1.08);} .ds-primario:active{transform:scale(0.98);} .ds-primario:focus-visible{outline:3px solid #2f5fd0;outline-offset:2px;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Secondary actions (Carica foto, Aggiungi, Salva tema).",
+      "html": "<button class=\"ds-secondario\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Carica foto</button>",
+      "css": ".ds-secondario{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:16px;border:2px solid transparent;font:800 1.0625rem/1 Nunito, ui-rounded, sans-serif;cursor:pointer;transition:transform 120ms ease, filter 120ms ease;background:#ffffff;color:#1e2a33;border-color:#7c8d99;} .ds-secondario:hover{filter:brightness(1.08);} .ds-secondario:active{transform:scale(0.98);} .ds-secondario:focus-visible{outline:3px solid #2f5fd0;outline-offset:2px;}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive confirmation (delete a photo or playlist item).",
+      "html": "<button class=\"ds-pericolo\">Elimina</button>",
+      "css": ".ds-pericolo{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:16px;border:2px solid transparent;font:800 1.0625rem/1 Nunito, ui-rounded, sans-serif;cursor:pointer;transition:transform 120ms ease, filter 120ms ease;background:transparent;color:#b3321f;border-color:#b3321f;} .ds-pericolo:hover{filter:brightness(1.08);} .ds-pericolo:active{transform:scale(0.98);} .ds-pericolo:focus-visible{outline:3px solid #2f5fd0;outline-offset:2px;}"
+    },
+    {
+      "name": "Small Button",
+      "kind": "button",
+      "refersTo": "button-small",
+      "description": "Compact row actions (Su/Giù reorder).",
+      "html": "<button class=\"ds-piccolo\">Su</button>",
+      "css": ".ds-piccolo{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:16px;border:2px solid transparent;font:800 1.0625rem/1 Nunito, ui-rounded, sans-serif;cursor:pointer;transition:transform 120ms ease, filter 120ms ease;min-height:44px;min-width:52px;padding:0 12px;font-size:0.9375rem;background:#ffffff;color:#1e2a33;border-color:#7c8d99;} .ds-piccolo:hover{filter:brightness(1.08);} .ds-piccolo:active{transform:scale(0.98);} .ds-piccolo:disabled{opacity:0.5;cursor:not-allowed;} .ds-piccolo:focus-visible{outline:3px solid #2f5fd0;outline-offset:2px;}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text, number, date, time and select fields.",
+      "html": "<label class=\"ds-gruppo\"><span>Nome</span><input class=\"ds-input\" type=\"text\" value=\"Vacanze\"></label>",
+      "css": ".ds-gruppo{display:grid;gap:6px;font-weight:800;font-family: Nunito, ui-rounded, 'Segoe UI', system-ui, sans-serif;color:#1e2a33;} .ds-input{width:100%;min-height:48px;padding:8px 12px;border-radius:12px;border:2px solid #7c8d99;background:#ffffff;color:#1e2a33;font:600 1rem Nunito, ui-rounded, sans-serif;box-sizing:border-box;} .ds-input:focus-visible{outline:3px solid #2f5fd0;outline-offset:2px;}"
+    },
+    {
+      "name": "Magnet Row",
+      "kind": "custom",
+      "refersTo": "magnet",
+      "description": "A module in a list: magnet in its panel ink, name, duration, trailing time.",
+      "html": "<div class=\"ds-riga\"><span class=\"ds-mag\"></span><div class=\"ds-testo\"><strong>Conto alla rovescia</strong><small>1 ora</small></div><span class=\"ds-ora\">15:32</span></div>",
+      "css": ".ds-riga{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #d9e2e7;font-family: Nunito, ui-rounded, 'Segoe UI', system-ui, sans-serif;color:#1e2a33;} .ds-mag{flex:none;width:28px;height:28px;border-radius:9px;background:#d9412b;box-shadow:inset 0 -3px 0 rgba(0,0,0,0.18);} .ds-testo{flex:1;} .ds-testo strong{display:block;font-weight:800;} .ds-testo small{font-size:0.875rem;color:#4a5862;font-weight:600;} .ds-ora{font-weight:800;font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "24-hour Ribbon",
+      "kind": "custom",
+      "refersTo": "magnet",
+      "description": "Signature: the day as magnet-coloured segments, hatched night pause, ink tick for now.",
+      "html": "<div class=\"ds-nastro\"><svg viewBox=\"0 0 100 34\" preserveAspectRatio=\"none\"><defs><pattern id=\"ds-righe\" width=\"8\" height=\"8\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(45)\"><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"8\" stroke=\"#4a5862\" stroke-width=\"2\" opacity=\"0.4\"/></pattern></defs><rect x=\"0\" width=\"30\" height=\"34\" fill=\"#e6ecef\"/><rect x=\"0\" width=\"30\" height=\"34\" fill=\"url(#ds-righe)\"/><rect x=\"30\" width=\"32\" height=\"34\" fill=\"#4a5862\" opacity=\"0.16\"/><rect x=\"62\" width=\"10\" height=\"34\" fill=\"#2f5fd0\"/><rect x=\"72\" width=\"4\" height=\"34\" fill=\"#d9412b\"/><rect x=\"76\" width=\"20\" height=\"34\" fill=\"#2f5fd0\"/><rect x=\"96\" width=\"4\" height=\"34\" fill=\"#e6ecef\"/><rect x=\"62\" width=\"1\" height=\"34\" fill=\"#1e2a33\"/></svg></div>",
+      "css": ".ds-nastro{border-radius:10px;overflow:hidden;border:2px solid #d9e2e7;background:#e6ecef;} .ds-nastro svg{display:block;width:100%;height:34px;}"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "pill-status",
+      "description": "Header status: dot plus short state (Acceso, Aggiornamento in corso, Pausa notturna).",
+      "html": "<span class=\"ds-pillola\"><span class=\"ds-spia\"></span>Acceso</span>",
+      "css": ".ds-pillola{display:inline-flex;align-items:center;gap:8px;font-size:0.8125rem;font-weight:800;background:#fbfaf7;color:#1e2a33;padding:6px 12px;border-radius:999px;font-family: Nunito, ui-rounded, 'Segoe UI', system-ui, sans-serif;} .ds-spia{width:9px;height:9px;border-radius:50%;background:#1f7a45;}"
+    },
+    {
+      "name": "Notice",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flash message after an action; error tone swaps the colour.",
+      "html": "<p class=\"ds-avviso\">Foto aggiunta.</p>",
+      "css": ".ds-avviso{margin:0;padding:12px 14px;border-radius:12px;font-weight:700;background:color-mix(in srgb, #1f7a45 12%, #ffffff);border:2px solid #1f7a45;color:#1e2a33;font-family: Nunito, ui-rounded, 'Segoe UI', system-ui, sans-serif;}"
+    },
+    {
+      "name": "Phone Tab Bar",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Bottom navigation on phone: Ora, Foto, Playlist, Sistema; becomes the left sidebar from 900px.",
+      "html": "<nav class=\"ds-menu\"><a aria-current=\"page\" href=\"#\"><span class=\"ds-icona\"><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg></span>Ora</a><a href=\"#\"><span class=\"ds-icona\"><svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3 3-2.5 4 3.5\"/></svg></span>Foto</a><a href=\"#\"><span class=\"ds-icona\"><svg viewBox=\"0 0 24 24\"><path d=\"M8 6h13M8 12h13M8 18h13\"/><circle cx=\"4\" cy=\"6\" r=\"1\"/><circle cx=\"4\" cy=\"12\" r=\"1\"/><circle cx=\"4\" cy=\"18\" r=\"1\"/></svg></span>Playlist</a><a href=\"#\"><span class=\"ds-icona\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 7h10M18 7h2M4 17h2M10 17h10\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"8\" cy=\"17\" r=\"2\"/></svg></span>Sistema</a></nav>",
+      "css": ".ds-menu{display:flex;background:#fbfaf7;border-top:1px solid #d9e2e7;padding:6px;font-family: Nunito, ui-rounded, 'Segoe UI', system-ui, sans-serif;} .ds-menu a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;padding-top:4px;font-size:0.75rem;font-weight:800;color:#4a5862;text-decoration:none;} .ds-menu a:hover,.ds-menu a[aria-current=page]{color:#1e2a33;} .ds-menu a:focus-visible{outline:3px solid #2f5fd0;outline-offset:2px;border-radius:6px;} .ds-icona{display:grid;place-items:center;width:56px;height:30px;border-radius:15px;} .ds-menu a[aria-current=page] .ds-icona{background:#bfdcea;} .ds-menu svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La porta del frigo",
+    "overview": "The quadretto is managed like the fridge door at home: a pale enamel band across the top, an off-white enamel page below, and every module on the panel shown as a small square magnet in its own panel ink. The interface is for a family on a phone, for a few minutes at a time, so it is soft, heavy-rounded and calm, never a router control panel and never the generic white home-automation app with a blue accent.\n\nThe real panel image leads: the Ora page opens with the actual `current.png` in a 5:3 frame inside the enamel band, then what is on, when it changes, and the one big action. Everything else is rows. The signature device is the 24-hour ribbon (nastro): the day drawn as magnet-coloured segments, the night pause hatched, a dark tick for now.\n\nThe system is self-contained and works without JavaScript; the stylesheet is the single source of tokens, with light, dark (\"smalto nero\") and auto themes switched by `data-tema` on `<html>`.",
+    "keyCharacteristics": [
+      "Pastel enamel band (smalto) on an off-white page, deep blue-grey ink.",
+      "Magnets in the 7-colour panel inks identify modules; nothing else is coloured.",
+      "Heavy rounded type (Nunito 800-900) and wide enamel corners.",
+      "Flat: depth comes from tone and borders, not shadows.",
+      "Same four sections everywhere: Ora, Foto, Playlist, Sistema."
+    ],
+    "rules": [
+      {
+        "name": "The Magnet Rule",
+        "body": "A magnet colour means \"this module\". A module's colour is the server-side class `m-<colour>` from its position in the alphabetically sorted list of installed plugin ids, cycling red, blue, yellow, green, orange (today countdown is red, photos blue). Never pick a magnet colour by hand in a template and never use magnet inks for chrome, buttons or decoration. The build has exactly two deliberate exceptions, which stay the only ones: the small red magnet square after the \"Quadretto\" wordmark (the brand's own magnet) and the m-yellow \"working\" dot in the status pill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Themes Rule",
+        "body": "Every token has a light and a dark value; a new colour is added to `:root`, `[data-tema=\"scuro\"]` and the `prefers-color-scheme: dark` block for `[data-tema=\"auto\"]` together, or not at all.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Time Rule",
+        "body": "Times, durations shown as values and slider outputs use `font-variant-numeric: tabular-nums`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Same Four Doors Rule",
+        "body": "Navigation is always the same four entries, Ora, Foto, Playlist, Sistema, each a stroked SVG icon plus label. Phone: a fixed bottom tab bar (body reserves `84px + safe-area` at the bottom), active tab marked by a smalto capsule. From 900px: a fixed left sidebar 232px wide in smalto, active item on a pagina pill. No function is hidden or moved behind a menu on either layout. The login page (`body.solo`) has no navigation and a 480px column on desktop.",
+        "section": "layout"
+      },
+      {
+        "name": "The 5:3 Frame Rule",
+        "body": "Every picture of the panel (current preview, photo grid thumbnails, upload preview) is shown at 5:3 with `object-fit: cover` and a rounded corner, so what you see matches the 800x480 panel.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** take every value from the custom properties in `quadretto.css`; add new ones to all three theme blocks.",
+      "**Do** colour modules only with the server-assigned `m-<colour>` class (alphabetical position of the plugin id, cycling red, blue, yellow, green, orange).",
+      "**Do** keep every page working with plain HTML forms and full page loads; `quadretto.js` only enhances (live slider values, upload progress, refresh wait).",
+      "**Do** write all UI copy in Italian.",
+      "**Do** keep touch targets at least 44px (controls 48px) and show the panel's real timings (about 50 s per refresh) instead of hiding them.",
+      "**Do** serve every asset from the device itself: stylesheet, script, Nunito and icons as inline SVG in the templates."
+    ],
+    "donts": [
+      "**Don't** load anything from a CDN or another origin (fonts, scripts, styles, images).",
+      "**Don't** use `style=\"\"` attributes, `<style>` blocks or inline `<script>`; the CSP is `'self'` only.",
+      "**Don't** use magnet inks for buttons, links or decoration beyond the wordmark magnet and the \"working\" dot, or give a module its colour by hand.",
+      "**Don't** hide a function on phone or desktop, or add a fifth navigation entry without placing it in both the tab bar and the sidebar.",
+      "**Don't** add drop shadows or elevation; separate with tone and borders.",
+      "**Don't** show a panel image at any ratio other than 5:3."
+    ]
+  }
+}

@@ -13,6 +13,7 @@ readonly project=${deploy%/*}
 readonly files=$deploy/files
 readonly app=/opt/quadretto
 readonly data=/var/lib/quadretto
+readonly web_data=/var/lib/quadretto-web
 readonly boot_config=/boot/firmware/config.txt
 readonly boot_marker="# quadretto: schermo e-ink"
 readonly local_config=$deploy/local
@@ -33,18 +34,33 @@ install_packages() {
     step "pacchetti"
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q
-    apt-get install -q -y --no-install-recommends python3-venv python3-spidev nftables unattended-upgrades
+    apt-get install -q -y --no-install-recommends python3-venv python3-spidev nftables unattended-upgrades \
+        nginx openssl
 }
 
-create_service_user() {
-    step "utente del servizio"
+create_service_users() {
+    step "utenti dei servizi"
     if ! id quadretto > /dev/null 2>&1; then
         useradd --system --user-group --home-dir "$data" --shell /usr/sbin/nologin quadretto
     fi
     usermod --append --groups spi,i2c,gpio quadretto
-    install -d -o quadretto -g quadretto -m 0750 "$data"
+    # D30: il web ha un utente suo, senza i gruppi dei dispositivi; condivide con il renderer solo i dati.
+    if ! id quadretto-web > /dev/null 2>&1; then
+        useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin quadretto-web
+    fi
+    usermod --append --groups quadretto quadretto-web
+    # Cartella dei dati condivisa: gruppo quadretto con scrittura, bit setgid perché i file nuovi restino del gruppo.
+    install -d -o quadretto -g quadretto -m 2770 "$data" "$data/plugins" "$data/plugins/photos"
     if [[ ! -e $data/settings.json ]]; then
         install -o quadretto -g quadretto -m 0640 "$files/settings.json" "$data/settings.json"
+    fi
+    chgrp -R quadretto "$data"
+    find "$data" -type d -exec chmod 2770 {} +
+    find "$data" -type f -exec chmod u+rw,g+r,o-rwx {} +
+    # Dati solo del web (password, sessioni): systemd la crea con StateDirectory; qui solo se esiste già.
+    if [[ -d $web_data ]]; then
+        chown -R quadretto-web:quadretto-web "$web_data"
+        chmod 0700 "$web_data"
     fi
 }
 
@@ -71,12 +87,32 @@ install_application() {
 }
 
 install_units() {
-    step "servizio e timer"
-    install -m 0644 "$files/quadretto-render.service" "$files/quadretto-render.timer" /etc/systemd/system/
+    step "servizi e timer"
+    install -m 0644 "$files/quadretto-render.service" "$files/quadretto-render.timer" \
+        "$files/quadretto-render.path" "$files/quadretto-web.service" \
+        "$files/quadretto-cert.service" "$files/quadretto-cert.timer" /etc/systemd/system/
+    install -m 0755 "$files/quadretto-cert.sh" /usr/local/sbin/quadretto-cert
     install -d -m 0755 /etc/systemd/journald.conf.d
     printf '[Journal]\nSystemMaxUse=50M\n' > /etc/systemd/journald.conf.d/quadretto.conf
     systemctl daemon-reload
-    systemctl enable --now quadretto-render.timer
+    systemctl enable --now quadretto-render.timer quadretto-render.path quadretto-cert.timer
+    systemctl enable quadretto-web.service
+    systemctl restart quadretto-web.service
+}
+
+web_server() {
+    step "HTTPS (nginx)"
+    /usr/local/sbin/quadretto-cert
+    install -m 0644 "$files/nginx-quadretto.conf" /etc/nginx/conf.d/quadretto.conf
+    rm -f /etc/nginx/sites-enabled/default
+    nginx -t
+    systemctl enable nginx
+    systemctl reload-or-restart nginx
+    if [[ ! -s $web_data/password ]]; then
+        echo "password dell'interfaccia non impostata: eseguire (in un terminale)"
+        echo "  sudo -u quadretto-web env PYTHONPATH=$app/src $app/venv/bin/python -m quadretto.web \\"
+        echo "      --web-dir $web_data set-password"
+    fi
 }
 
 enable_display_buses() {
@@ -177,9 +213,10 @@ main() {
         || die "eseguire sul Raspberry Pi, dalla cartella del progetto"
 
     install_packages
-    create_service_user
+    create_service_users
     install_application
     install_units
+    web_server
     enable_display_buses
     slim_system
     create_admin
