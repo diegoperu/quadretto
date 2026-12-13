@@ -23,6 +23,10 @@ MAX_LABEL_LENGTH = 100
 MAX_STRING_LENGTH = 500
 MAX_CHOICES = 50
 MAX_TEXT_LINES = 10
+MAX_LIST_ITEMS = 100
+MAX_LIST_FIELDS = 8
+# Un elenco contiene righe di campi semplici: niente elenchi annidati né testi lunghi.
+_ROW_TYPES = {"string", "int", "float", "bool", "choice", "date", "time"}
 
 
 @dataclass(frozen=True)
@@ -37,8 +41,11 @@ class Field:
     choices: tuple[str, ...] = ()
     # Nomi da mostrare per le scelte (D31), nello stesso ordine di `choices`; vuoto = si mostra il valore.
     choice_labels: tuple[str, ...] = ()
-    # Solo per le date (D36): la stringa vuota significa "nessuna data".
+    # Per date e numeri interi: la stringa vuota significa "non indicato".
     optional: bool = False
+    # Solo per gli elenchi: i campi di ogni riga e il numero massimo di righe.
+    fields: tuple[Field, ...] = ()
+    max_items: int | None = None
 
     def label_for(self, choice: str) -> str:
         if self.choice_labels and choice in self.choices:
@@ -81,7 +88,9 @@ def _in_range(field: Field, number: float) -> float:
     return number
 
 
-def _integer(field: Field, value: Any) -> int:
+def _integer(field: Field, value: Any) -> int | str:
+    if field.optional and value == "":
+        return value
     # type() e non isinstance(): True e False non sono numeri accettabili.
     if type(value) is not int:
         raise ValueError("serve un numero intero")
@@ -124,7 +133,22 @@ def _time(field: Field, value: Any) -> str:
     return value
 
 
+def _list(field: Field, value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        raise ValueError("serve un elenco")
+    if len(value) > field.max_items:
+        raise ValueError(f"al massimo {field.max_items} voci")
+    rows = []
+    for number, row in enumerate(value, 1):
+        try:
+            rows.append(validate_settings(field.fields, row))
+        except SettingsError as error:
+            raise ValueError(f"voce {number}: {error}") from None
+    return rows
+
+
 _VALIDATORS: dict[str, Callable[[Field, Any], Any]] = {
+    "list": _list,
     "string": _string,
     "text": _text,
     "int": _integer,
@@ -137,8 +161,9 @@ _VALIDATORS: dict[str, Callable[[Field, Any], Any]] = {
 
 _COMMON_KEYS = {"key", "type", "label", "default"}
 # Chiavi facoltative per tipo: i manifest che non le usano continuano a valere.
-_OPTIONAL_KEYS = {"choice": {"choice_labels"}, "date": {"optional"}}
+_OPTIONAL_KEYS = {"choice": {"choice_labels"}, "date": {"optional"}, "int": {"optional"}}
 _EXTRA_KEYS = {
+    "list": {"fields", "max_items"},
     "string": {"max_length"},
     "text": {"max_length"},
     "int": {"minimum", "maximum"},
@@ -203,10 +228,23 @@ def parse_field(raw: Any) -> Field:
         if type(raw["optional"]) is not bool:
             raise SettingsError(f"campo {key}: 'optional' deve essere vero o falso")
         limits["optional"] = raw["optional"]
+    if kind == "list":
+        limits = _list_limits(key, raw["fields"], raw["max_items"])
 
     field = Field(key=key, type=kind, label=label, default=raw["default"], **limits)
     field.validate(field.default)
     return field
+
+
+def _list_limits(key: str, raw_fields: Any, max_items: Any) -> dict[str, Any]:
+    if type(max_items) is not int or not 0 < max_items <= MAX_LIST_ITEMS:
+        raise SettingsError(f"campo {key}: numero massimo di voci non valido")
+    if not isinstance(raw_fields, list) or not 0 < len(raw_fields) <= MAX_LIST_FIELDS:
+        raise SettingsError(f"campo {key}: campi delle righe non validi")
+    fields = tuple(parse_field(entry) for entry in raw_fields)
+    if any(field.type not in _ROW_TYPES for field in fields) or len({f.key for f in fields}) != len(fields):
+        raise SettingsError(f"campo {key}: campi delle righe non ammessi")
+    return {"fields": fields, "max_items": max_items}
 
 
 def validate_settings(fields: Iterable[Field], values: Any) -> dict[str, Any]:
@@ -217,7 +255,5 @@ def validate_settings(fields: Iterable[Field], values: Any) -> dict[str, Any]:
     unknown = sorted(str(key) for key in values if key not in known)
     if unknown:
         raise SettingsError(f"impostazioni sconosciute: {', '.join(repr(key[:32]) for key in unknown[:5])}")
-    return {
-        key: field.validate(values[key]) if key in values else field.default
-        for key, field in known.items()
-    }
+    # Si valida anche il predefinito: di un elenco si ottiene così una copia, mai l'oggetto del manifest.
+    return {key: field.validate(values.get(key, field.default)) for key, field in known.items()}

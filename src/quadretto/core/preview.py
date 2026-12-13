@@ -141,7 +141,7 @@ def make_previews(registry: PluginRegistry, data_dir: Path, now: dt.datetime, rn
             continue
         error: str | None = None
         try:
-            image, _ = render_item(registry, data_dir, item, config, state, now, rng)
+            image, _ = render_item(registry, data_dir, item, config, state, now, rng, preview=True)
         except Exception as failure:  # un plugin difettoso non deve impedire le altre anteprime
             if not isinstance(failure, NothingToShow):
                 log.exception("anteprima di %s (%s) non riuscita", item.id, item.plugin)

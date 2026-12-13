@@ -1,0 +1,33 @@
+{# Un campo "elenco": le voci, ognuna con "Modifica", e il modulo per aggiungerne una. #}
+{% from "_campi.html" import field_input %}
+{% macro list_section(item, section) %}
+<section class="sezione" aria-labelledby="elenco-{{ section.field.key }}">
+  <h2 id="elenco-{{ section.field.key }}">{{ section.field.label }}</h2>
+  {% if section.error %}
+  <p class="avviso errore avviso-in-pagina" role="alert">{{ section.error }}</p>
+  {% else %}
+  <ul class="elenco">
+    {% for row in section.rows %}
+    <li>
+      <div class="testo"><strong>{{ row.title }}</strong><small>{{ row.detail }}</small></div>
+      <a class="piccolo" href="{{ url_for('lists.edit', item_id=item.id, key=section.field.key, ref=row.ref) }}">Modifica<span class="nascosto"> {{ row.title }}</span></a>
+    </li>
+    {% else %}
+    <li><div class="testo"><small>Ancora nessuna voce.</small></div></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if not section.full %}
+</section>
+<section class="sezione" aria-labelledby="aggiungi-{{ section.field.key }}">
+  <h2 id="aggiungi-{{ section.field.key }}">Aggiungi una voce</h2>
+  <form class="modulo" method="post" action="{{ url_for('lists.add', item_id=item.id, key=section.field.key) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for field in section.field.fields %}{{ field_input(field, field.default, 'r_') }}{% endfor %}
+    <button class="secondario" type="submit">Aggiungi</button>
+  </form>
+  {% elif not section.error %}
+  <p class="nota">L'elenco è pieno: {{ section.field.max_items }} voci, il massimo.</p>
+  {% endif %}
+</section>
+{% endmacro %}

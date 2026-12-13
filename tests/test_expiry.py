@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import random
+import unittest
 from unittest import mock
 
 from quadretto.core import config as config_module
@@ -85,6 +87,15 @@ class ExpiryTest(TempDirTestCase):
         with shared_lock_file(lock), self.assertRaises(AlreadyRunning), shared_lock_file(lock, timeout=0.1):
             pass
         self.assertEqual(update_config(self.path, lambda config: config).items[0].id, "data")
+
+    @unittest.skipIf(os.name == "nt", "O_NOFOLLOW solo su POSIX")
+    def test_lock_file_never_follows_a_symlink(self):
+        target = self.tmp / "altrove"
+        link = self.tmp / "settings.json.lock"
+        link.symlink_to(target)
+        with self.assertRaises(OSError), shared_lock_file(link):
+            pass
+        self.assertFalse(target.exists())
 
     def test_new_countdown_is_never_born_expired(self):
         plugin = self.registry.create("countdown")

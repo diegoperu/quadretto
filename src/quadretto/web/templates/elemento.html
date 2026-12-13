@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_campi.html" import field_input %}
+{% from "_elenco.html" import list_section %}
 {% block title %}{{ info.name if info else item.plugin }}{% endblock %}
 {% block content %}
 <section class="smalto" aria-labelledby="elemento-titolo">
@@ -37,12 +38,15 @@
       <button class="secondario" type="submit">Rigenera anteprima</button>
     </form>
   </section>
+  {% for section in lists %}{{ list_section(item, section) }}{% endfor %}
+  {% if lists %}<section class="sezione" aria-labelledby="impostazioni-titolo"><h2 id="impostazioni-titolo">Impostazioni</h2>{% endif %}
   <form class="modulo" method="post" action="{{ url_for('playlist.item', item_id=item.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% for field in item_fields %}{{ field_input(field, item | attr(field.key)) }}{% endfor %}
-    {% for field in info.fields %}{{ field_input(field, item.settings.get(field.key, field.default), prefix) }}{% endfor %}
+    {% for field in info.fields if field.type != "list" %}{{ field_input(field, item.settings.get(field.key, field.default), prefix) }}{% endfor %}
     <button class="primario" type="submit">Salva</button>
   </form>
+  {% if lists %}</section>{% endif %}
   {% else %}
   <p class="avviso errore avviso-in-pagina" role="alert">Il modulo di questo elemento non è installato: puoi solo toglierlo dalla playlist.</p>
   {% endif %}

@@ -179,8 +179,8 @@ def create_app(config: WebConfig, **service_overrides) -> Flask:
         response.headers["Cache-Control"] = "public, max-age=86400"
         return response
 
-    from . import views_auth, views_now, views_photos, views_playlist, views_system
-    for module in (views_auth, views_now, views_photos, views_playlist, views_system):
+    from . import views_auth, views_lists, views_now, views_photos, views_playlist, views_system
+    for module in (views_auth, views_lists, views_now, views_photos, views_playlist, views_system):
         app.register_blueprint(module.blueprint)
     from .templating import register_filters
     register_filters(app)

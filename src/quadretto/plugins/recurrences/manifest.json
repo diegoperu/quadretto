@@ -1,0 +1,42 @@
+{
+  "id": "recurrences",
+  "name": "Ricorrenze",
+  "version": "1.0.0",
+  "description": "Natale, Capodanno, compleanni e altre date che tornano ogni anno: conto dei giorni e auguri.",
+  "photographic": false,
+  "settings": [
+    {"key": "christmas", "type": "bool", "label": "Festeggia il Natale", "default": true},
+    {"key": "christmas_days", "type": "int", "label": "Natale: quanti giorni prima", "default": 30, "minimum": 0, "maximum": 60},
+    {"key": "new_year", "type": "bool", "label": "Festeggia il Capodanno", "default": true},
+    {"key": "new_year_days", "type": "int", "label": "Capodanno: quanti giorni prima", "default": 10, "minimum": 0, "maximum": 60},
+    {"key": "entry_days", "type": "int", "label": "Compleanni e altro: quanti giorni prima", "default": 7, "minimum": 0, "maximum": 60},
+    {
+      "key": "entries",
+      "type": "list",
+      "label": "Compleanni e altre ricorrenze",
+      "default": [],
+      "max_items": 50,
+      "fields": [
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": "Tipo",
+          "default": "birthday",
+          "choices": ["birthday", "other"],
+          "choice_labels": ["Compleanno", "Altro"]
+        },
+        {"key": "name", "type": "string", "label": "Nome o titolo", "default": "", "max_length": 30},
+        {"key": "day", "type": "int", "label": "Giorno", "default": 1, "minimum": 1, "maximum": 31},
+        {
+          "key": "month",
+          "type": "choice",
+          "label": "Mese",
+          "default": "1",
+          "choices": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+          "choice_labels": ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"]
+        },
+        {"key": "year", "type": "int", "label": "Anno di nascita (facoltativo, per i compleanni)", "default": "", "minimum": 1900, "maximum": 2100, "optional": true}
+      ]
+    }
+  ]
+}

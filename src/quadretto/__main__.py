@@ -83,6 +83,7 @@ def _preview(args: argparse.Namespace) -> int:
         data_dir=plugin_data_dir(args.data_dir, info.id),
         state={},
         rng=random.Random(),
+        preview=True,
     )
     image = registry.create(info.id).render(context, settings)
     PngDisplay(args.out).show(prepare(image, default_config().display, info.photographic), False)

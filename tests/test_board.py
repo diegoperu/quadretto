@@ -132,5 +132,6 @@ class MagnetColourTest(unittest.TestCase):
         registry = PluginRegistry()
         self.assertEqual({name: magnet_colour(name, registry) for name in ("countdown", "photos", "weather", "board", "today")},
                          {"countdown": "red", "photos": "blue", "weather": "yellow", "board": "green", "today": "orange"})
-        self.assertEqual(len(set(FIXED_MAGNETS.values())), len(FIXED_MAGNETS))
+        # Dal sesto modulo i colori si ripetono: restano distinti quelli dei primi cinque.
+        self.assertEqual(len(set(list(FIXED_MAGNETS.values())[:5])), 5)
         self.assertEqual(magnet_colour("sconosciuto", registry), "red")

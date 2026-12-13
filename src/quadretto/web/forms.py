@@ -28,6 +28,8 @@ def _convert(field: Field, raw: str | None) -> Any:
         return raw == CHECKED
     if raw is None:
         raise SettingsError(f"{field.label}: campo mancante")
+    if field.optional and not raw.strip():
+        return ""
     if len(raw) > MAX_RAW_LENGTH:
         raise SettingsError(f"{field.label}: troppo lungo")
     if field.type == "int":
@@ -51,6 +53,8 @@ def read_fields(
     values: dict[str, Any] = {}
     errors: dict[str, str] = {}
     for field in fields:
+        if field.type == "list":
+            continue  # gli elenchi si modificano riga per riga (views_lists)
         try:
             values[field.key] = field.validate(_convert(field, form.get(input_name(prefix, field))))
         except SettingsError as error:

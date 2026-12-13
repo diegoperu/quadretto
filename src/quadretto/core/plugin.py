@@ -31,6 +31,8 @@ class RenderContext:
     # Memoria dell'elemento di playlist, salvata se il disegno riesce. Solo valori compatibili con JSON.
     state: dict[str, Any]
     rng: random.Random
+    # Vero per l'anteprima della web: chi ha contenuti solo in certi giorni mostra il prossimo.
+    preview: bool = False
 
 
 class Plugin(ABC):
@@ -44,6 +46,15 @@ class Plugin(ABC):
     def initial_settings(self, today: date) -> Mapping[str, Any]:
         """Valori di un elemento appena aggiunto, dove il predefinito fisso del manifest non basta."""
         return {}
+
+    def check(self, settings: Mapping[str, Any], today: date) -> list[str]:
+        """Errori tra campi che lo schema da solo non vede (es. il 31 aprile), mostrabili all'utente."""
+        return []
+
+    def describe_row(self, key: str, row: Mapping[str, Any]) -> tuple[Any, str, str]:
+        """(ordine, titolo, dettaglio) di una riga di un campo elenco, per la web."""
+        values = [str(value) for value in row.values() if value != ""]
+        return 0, values[0] if values else "Voce", " · ".join(values[1:])
 
     @abstractmethod
     def render(self, context: RenderContext, settings: Mapping[str, Any]) -> Image.Image:

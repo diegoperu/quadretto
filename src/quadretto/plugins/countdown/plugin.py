@@ -8,22 +8,14 @@ from typing import Any
 
 from PIL import Image
 
+from quadretto.core.dates import long_date
 from quadretto.core.errors import NothingToShow
 from quadretto.core.imaging import BLACK, BLUE, GREEN, ORANGE, RED
 from quadretto.core.plugin import Plugin, RenderContext
 from quadretto.core.text import draw_centered, new_canvas
 
 _COLOURS = {"red": RED, "blue": BLUE, "green": GREEN, "orange": ORANGE, "black": BLACK}
-_MONTHS = (
-    "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
-    "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
-)
 _MARGIN = 20
-
-
-def long_date(day: dt.date) -> str:
-    number = "1°" if day.day == 1 else str(day.day)
-    return f"{number} {_MONTHS[day.month - 1]} {day.year}"
 
 
 class CountdownPlugin(Plugin):

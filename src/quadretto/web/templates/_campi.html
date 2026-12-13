@@ -14,7 +14,7 @@
     {% for choice in field.choices %}<option value="{{ choice }}"{% if choice == value %} selected{% endif %}>{{ field.label_for(choice) }}</option>{% endfor %}
   </select>
   {% elif field.type == 'int' %}
-  <input id="{{ name }}" name="{{ name }}" type="number" inputmode="numeric" step="1" min="{{ field.minimum | int }}" max="{{ field.maximum | int }}" value="{{ value }}" required>
+  <input id="{{ name }}" name="{{ name }}" type="number" inputmode="numeric" step="1" min="{{ field.minimum | int }}" max="{{ field.maximum | int }}" value="{{ value }}"{% if not field.optional %} required{% endif %}>
   <p class="aiuto">Da {{ field.minimum | int }} a {{ field.maximum | int }}.</p>
   {% elif field.type == 'date' %}
   <input id="{{ name }}" name="{{ name }}" type="date" value="{{ value }}"{% if not field.optional %} required{% endif %}>

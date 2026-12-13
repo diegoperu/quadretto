@@ -29,7 +29,9 @@ def shared_lock_file(path: Path, timeout: float = 10.0) -> Iterator[None]:
     A differenza di `exclusive_lock` aspetta il proprio turno.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor = os.open(path, os.O_RDONLY | os.O_CREAT, 0o640)
+    # Niente collegamenti simbolici: la cartella è condivisa, e un servizio compromesso non deve poter far creare o
+    # aprire all'altro un file altrove (CWE-59). O_NOFOLLOW non esiste su Windows (solo sviluppo).
+    descriptor = os.open(path, os.O_RDONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o640)
     try:
         deadline = time.monotonic() + timeout
         while True:

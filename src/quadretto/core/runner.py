@@ -55,6 +55,7 @@ def render_item(
     state: State,
     now: datetime,
     rng: random.Random,
+    preview: bool = False,
 ) -> tuple[Image.Image, dict[str, Any]]:
     """Disegna un elemento pronto per il pannello. Restituisce anche la memoria aggiornata, che il chiamante può
     salvare o ignorare (l'anteprima la ignora: non deve far avanzare la rotazione delle foto)."""
@@ -68,6 +69,7 @@ def render_item(
         data_dir=plugin_data_dir(data_dir, item.plugin),
         state=plugin_state,
         rng=rng,
+        preview=preview,
     )
     image = registry.create(item.plugin).render(context, settings)
     if len(json.dumps(plugin_state, allow_nan=False)) > MAX_PLUGIN_STATE_BYTES:

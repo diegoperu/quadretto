@@ -28,6 +28,7 @@ from ..core.preview import PreviewStatus, image_path, read_status, request_previ
 from ..core.schema import validate_settings
 from .app import wants_json
 from .forms import read_fields
+from .lists import list_sections
 from .services import services
 
 blueprint = Blueprint("playlist", __name__)
@@ -158,7 +159,8 @@ def item(item_id: str):
     info = app_services.registry.available().get(current.plugin)
     if request.method == "GET":
         return render_template("elemento.html", item=current, info=info, item_fields=ITEM_FIELDS,
-                               prefix=PLUGIN_PREFIX, preview=read_status(app_services.config.data_dir, item_id))
+                               prefix=PLUGIN_PREFIX, preview=read_status(app_services.config.data_dir, item_id),
+                               lists=list_sections(app_services.registry, current, info) if info else [])
     if info is None:
         return _rejected({"plugin": "Il modulo di questo elemento non è installato."}, "playlist.item",
                          item_id=item_id)
@@ -166,15 +168,29 @@ def item(item_id: str):
     common, errors = read_fields(ITEM_FIELDS, request.form)
     settings, setting_errors = read_fields(info.fields, request.form, PLUGIN_PREFIX)
     errors.update(setting_errors)
-    if not errors and app_services.registry.create(info.id).expired(settings, app_services.now().date()):
-        # Salvandolo sparirebbe dalla playlist entro pochi minuti: di solito è una data scritta male.
-        errors["expired"] = "La data è già passata: scegline una da oggi in poi."
+    list_keys = [field.key for field in info.fields if field.type == "list"]
+
+    def with_lists(old: PlaylistItem) -> dict:
+        """Questo modulo non contiene gli elenchi: restano quelli salvati."""
+        return {**settings, **{key: old.settings[key] for key in list_keys if key in old.settings}}
+
+    if not errors:
+        plugin, today = app_services.registry.create(info.id), app_services.now().date()
+        try:
+            complete = validate_settings(info.fields, with_lists(current))
+        except SettingsError as error:
+            errors["settings"] = str(error)
+        else:
+            errors.update({f"check{n}": text for n, text in enumerate(plugin.check(complete, today))})
+            if not errors and plugin.expired(complete, today):
+                # Salvandolo sparirebbe dalla playlist entro pochi minuti: di solito è una data scritta male.
+                errors["expired"] = "La data è già passata: scegline una da oggi in poi."
     if errors:
         return _rejected(errors, "playlist.item", item_id=item_id)
 
     def save(config: Config) -> Config:
         old = _item(config, item_id)
-        updated = replace(old, settings=settings, **common)
+        updated = replace(old, settings=with_lists(old), **common)
         return replace(config, items=tuple(updated if entry.id == item_id else entry for entry in config.items))
 
     app_services.settings.update(save)

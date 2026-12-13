@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_campi.html" import field_input %}
+{% block title %}Modifica voce{% endblock %}
+{% block content %}
+<section class="smalto" aria-labelledby="voce-titolo">
+  <p><a class="indietro" href="{{ url_for('playlist.item', item_id=item.id) }}"><svg class="icona-testo" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>{{ info.name }}</a></p>
+  <h1 id="voce-titolo">Modifica voce</h1>
+</section>
+<div class="contenuto modulo-largo">
+  <form class="modulo" method="post" action="{{ url_for('lists.edit', item_id=item.id, key=list_field.key, ref=ref) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for field in list_field.fields %}{{ field_input(field, row[field.key], prefix) }}{% endfor %}
+    <button class="primario" type="submit">Salva</button>
+  </form>
+  <form method="post" action="{{ url_for('lists.remove', item_id=item.id, key=list_field.key, ref=ref) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="pericolo" type="submit">Elimina questa voce</button>
+  </form>
+</div>
+{% endblock %}
