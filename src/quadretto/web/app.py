@@ -17,6 +17,9 @@ from .services import EXTENSION_KEY, build_services, services
 
 # Una foto (25 MB) più il resto del modulo. nginx applica lo stesso limite prima di passare la richiesta.
 MAX_REQUEST_BYTES = 25 * 1024 * 1024 + 256 * 1024
+# Campi di testo dei moduli (i file vanno su disco). Deve restare ben sopra 64 KiB: Werkzeug conta nel limite anche il
+# blocco di 64 KiB che sta leggendo, file compresi, più la coda rimasta dal precedente.
+MAX_FORM_MEMORY_BYTES = 256 * 1024
 SESSION_COOKIE_MAX_AGE = 30 * 24 * 3600
 PUBLIC_ENDPOINTS = {"auth.login", "static", "font"}
 FONT_DIR = Path(__file__).resolve().parent.parent / "fonts"
@@ -82,7 +85,7 @@ def _check_request() -> Response | None:
     if valid or request.endpoint in PUBLIC_ENDPOINTS:
         return None
     if wants_json() or request.method != "GET":
-        return jsonify(error="accesso richiesto"), 401
+        return jsonify(error="accesso richiesto", message="Accesso scaduto: ricarica la pagina ed entra di nuovo."), 401
     return redirect(url_for("auth.login"))
 
 
@@ -113,7 +116,8 @@ def _finish(response: Response) -> Response:
 
 def _error_page(status: int, message: str):
     if wants_json():
-        return jsonify(error=message), status
+        # Lo script delle pagine legge "message".
+        return jsonify(error=message, message=message), status
     return render_template("errore.html", status=status, message=message), status
 
 
@@ -127,11 +131,14 @@ def _register_errors(app: Flask) -> None:
 
     @app.errorhandler(CSRFError)
     def csrf_error(error: CSRFError):
+        log.warning("modulo rifiutato: controllo CSRF non superato")
         return _error_page(400, "Il modulo è scaduto: ricarica la pagina e riprova.")
 
     @app.errorhandler(HTTPException)
     def http_error(error: HTTPException):
         status = error.code or 500
+        if status == 413:
+            log.warning("richiesta rifiutata: troppo grande (%s byte)", request.content_length)
         return _error_page(status, messages.get(status, "Qualcosa non ha funzionato."))
 
     @app.errorhandler(Exception)
@@ -147,7 +154,7 @@ def create_app(config: WebConfig, **service_overrides) -> Flask:
         SECRET_KEY=load_or_create_secret(config.web_dir / "secret_key"),
         MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES,
         MAX_FORM_PARTS=64,
-        MAX_FORM_MEMORY_SIZE=64 * 1024,
+        MAX_FORM_MEMORY_SIZE=MAX_FORM_MEMORY_BYTES,
         # Il cookie di Flask serve solo al token CSRF e ai messaggi tra una pagina e l'altra.
         SESSION_COOKIE_NAME="__Host-moduli" if config.secure_cookies else "moduli",
         SESSION_COOKIE_SECURE=config.secure_cookies,

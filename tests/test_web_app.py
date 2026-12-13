@@ -2,6 +2,7 @@
 
 import io
 import json
+import random
 import re
 import unittest
 from pathlib import Path
@@ -300,9 +301,22 @@ class PhotoPagesTest(WebTestCase):
         self.assertIn("Foto 1:", answer.get_json()["message"])
         self.assertNotIn("Traceback", answer.get_json()["message"])
 
+    def test_real_sized_photo_is_accepted(self):
+        # I byte di un JPEG vero contengono falsi inizi di riga: il parser dei moduli ne trattiene una coda, che con
+        # un limite in memoria pari al suo blocco di lettura (64 KB) faceva rifiutare ogni foto con 413.
+        noise = Image.frombytes("RGB", (1200, 800), random.Random(7).randbytes(1200 * 800 * 3))
+        buffer = io.BytesIO()
+        noise.save(buffer, "JPEG", quality=90)
+        self.assertGreater(len(buffer.getvalue()), 500_000)
+        response = self.upload(buffer.getvalue(), json_answer=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json()["ok"])
+
     def test_request_too_large_is_refused(self):
         response = self.upload(b"x" * (MAX_REQUEST_BYTES + 1), json_answer=True)
         self.assertEqual(response.status_code, 413)
+        # Lo script del telefono mostra "message": senza, il motivo del rifiuto non si vede.
+        self.assertIn("25 MB", response.get_json()["message"])
 
     def test_bad_ids_never_reach_the_disk(self):
         for path in ("/foto/..%2Fsettings.jpg", "/foto/20261211000000000000-zzzzzzzz.jpg",
