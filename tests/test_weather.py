@@ -233,7 +233,7 @@ class PluginTest(unittest.TestCase):
         _, state = render(service)
         state["place"]["latitude"] = "x"
         state["forecast"]["current"]["temperature_2m"] = 999
-        with self.assertLogs("quadretto.plugins.weather.plugin", "WARNING"):
+        with self.assertLogs("quadretto.core.places", "WARNING"):
             render(service, state, now=at(14, 45))
         self.assertEqual(service.hosts()[2:], [GEOCODING_HOST, FORECAST_HOST])
 

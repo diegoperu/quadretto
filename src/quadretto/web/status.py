@@ -124,7 +124,7 @@ MINUTES_PER_DAY = 24 * 60
 MAGNET_COLOURS = ("red", "blue", "yellow", "green", "orange")
 FIXED_MAGNETS = {"countdown": "red", "photos": "blue", "weather": "yellow", "board": "green", "today": "orange",
                  # I cinque colori sono finiti: il rosso è quello del conto alla rovescia, il parente più vicino.
-                 "recurrences": "red"}
+                 "recurrences": "red", "sun_moon": "yellow"}
 
 
 def magnet_colour(plugin_id: str, registry: PluginRegistry) -> str:

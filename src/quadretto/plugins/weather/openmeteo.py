@@ -8,48 +8,27 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from quadretto.core.errors import PluginError
 from quadretto.core.net import fetch_json
+# La ricerca della località è comune (serve anche a luna e sole): qui si riesporta per chi la usava da qui.
+from quadretto.core.places import (
+    GEOCODING_HOST,
+    Fetch,
+    InvalidData,
+    Place,
+    choose_place,
+    find_place,
+    parse_place,
+)
 
-GEOCODING_HOST = "geocoding-api.open-meteo.com"
 FORECAST_HOST = "api.open-meteo.com"
 FORECAST_DAYS = 4
-MAX_RESULTS = 10
-MAX_NAME_LENGTH = 100
 
 CURRENT_FIELDS = ("temperature_2m", "apparent_temperature", "weather_code", "is_day", "wind_speed_10m")
 DAILY_FIELDS = ("weather_code", "temperature_2m_max", "temperature_2m_min", "precipitation_probability_max")
-
-# Fetch(host, path, parametri) -> JSON già decodificato. Sostituibile nei test.
-Fetch = Callable[[str, str, Mapping[str, Any]], Any]
-
-
-class InvalidData(PluginError):
-    """Dati del servizio fuori dal formato atteso."""
-
-
-@dataclass(frozen=True)
-class Place:
-    name: str
-    region: str
-    country: str
-    latitude: float
-    longitude: float
-
-    def raw(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "admin1": self.region,
-            "country": self.country,
-            "latitude": self.latitude,
-            "longitude": self.longitude,
-        }
-
 
 @dataclass(frozen=True)
 class Current:
@@ -96,16 +75,6 @@ def _code(value: Any) -> int:
     return value
 
 
-def _text(value: Any, required: bool) -> str:
-    if value is None and not required:
-        return ""
-    if not isinstance(value, str) or not 0 < len(value) <= MAX_NAME_LENGTH:
-        raise InvalidData("località con nome non valido")
-    if any(unicodedata.category(char).startswith("C") for char in value):
-        raise InvalidData("località con nome non valido")
-    return value
-
-
 def _mapping(value: Any) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         raise InvalidData("risposta del meteo non valida")
@@ -117,34 +86,6 @@ def _series(daily: Mapping[str, Any], key: str, length: int) -> Sequence[Any]:
     if not isinstance(values, list) or len(values) != length:
         raise InvalidData("previsioni giornaliere incomplete")
     return values
-
-
-def parse_place(entry: Any) -> Place:
-    data = _mapping(entry)
-    return Place(
-        name=_text(data.get("name"), required=True),
-        region=_text(data.get("admin1"), required=False),
-        country=_text(data.get("country"), required=False),
-        latitude=_number(data.get("latitude"), -90, 90),
-        longitude=_number(data.get("longitude"), -180, 180),
-    )
-
-
-def _matches(entry: Mapping[str, Any], hint: str) -> bool:
-    names = (entry.get(key) for key in ("admin1", "admin2", "admin3", "admin4", "country"))
-    return any(isinstance(name, str) and hint in name.casefold() for name in names)
-
-
-def choose_place(data: Any, hint: str) -> Place:
-    """Prima località trovata (Open-Meteo le ordina per rilevanza); con `hint` la prima la cui zona lo contiene."""
-    results = _mapping(data).get("results", [])
-    if not isinstance(results, list) or len(results) > MAX_RESULTS:
-        raise InvalidData("risposta della ricerca non valida")
-    hint = hint.casefold()
-    for entry in results:
-        if isinstance(entry, Mapping) and (not hint or _matches(entry, hint)):
-            return parse_place(entry)
-    raise PluginError("città non trovata: controlla il nome nelle impostazioni del meteo")
 
 
 def parse_forecast(data: Any) -> Forecast:
@@ -196,10 +137,7 @@ class OpenMeteo:
         self._fetch = fetch
 
     def find_place(self, name: str, hint: str, country_code: str | None) -> Place:
-        params: dict[str, Any] = {"name": name, "count": MAX_RESULTS, "language": "it", "format": "json"}
-        if country_code:
-            params["countryCode"] = country_code
-        return choose_place(self._fetch(GEOCODING_HOST, "/v1/search", params), hint)
+        return find_place(name, hint, country_code, self._fetch)
 
     def forecast(self, place: Place) -> Forecast:
         params = {

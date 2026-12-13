@@ -1,0 +1,18 @@
+{
+  "id": "sun_moon",
+  "name": "Luna e sole",
+  "version": "1.0.0",
+  "description": "Alba, tramonto, durata del giorno e fase della luna, calcolati sul quadretto. La città si cerca una volta sola.",
+  "photographic": false,
+  "settings": [
+    {"key": "city", "type": "string", "label": "Città in cui si trova il quadretto (per esempio «Roma» o «San Martino, Bergamo»)", "default": "", "max_length": 80},
+    {
+      "key": "country",
+      "type": "choice",
+      "label": "Dove cercare",
+      "default": "IT",
+      "choices": ["IT", "ALL"],
+      "choice_labels": ["In Italia", "In tutto il mondo"]
+    }
+  ]
+}

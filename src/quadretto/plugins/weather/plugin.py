@@ -10,29 +10,18 @@ from typing import Any
 from PIL import Image
 
 from quadretto.core.errors import PluginError, QuadrettoError
+from quadretto.core.places import parse_query, remembered_place
 from quadretto.core.plugin import Plugin, RenderContext
 
 from .layout import WeatherView, draw_weather
-from .openmeteo import Forecast, OpenMeteo, Place, parse_forecast, parse_place
+from .openmeteo import Forecast, OpenMeteo, Place, parse_forecast
 
 # Sotto quest'età le previsioni salvate si usano senza chiedere di nuovo (il servizio aggiorna ogni 15 minuti).
 FRESH_FOR = dt.timedelta(minutes=10)
 # Se la rete non risponde si mostrano le ultime previsioni, segnate come vecchie, finché non superano quest'età.
 USABLE_FOR = dt.timedelta(hours=12)
-MIN_NAME_LENGTH = 2
-MAX_NAME_LENGTH = 60
-COUNTRIES = {"IT": "IT", "ALL": None}
 
 log = logging.getLogger(__name__)
-
-
-def parse_query(text: str) -> tuple[str, str]:
-    """"Città" oppure "Città, zona": la zona (provincia, regione o paese) sceglie tra località omonime."""
-    name, _, hint = text.partition(",")
-    name, hint = name.strip(), hint.strip()
-    if not MIN_NAME_LENGTH <= len(name) <= MAX_NAME_LENGTH:
-        raise PluginError("scrivi il nome della città nelle impostazioni del meteo")
-    return name, hint
 
 
 def _timestamp(value: Any) -> dt.datetime | None:
@@ -50,33 +39,16 @@ class WeatherPlugin(Plugin):
         self._source = source or OpenMeteo()
 
     def render(self, context: RenderContext, settings: Mapping[str, Any]) -> Image.Image:
-        name, hint = parse_query(settings["city"])
-        place = self._place(context.state, [name, hint, settings["country"]])
+        place = remembered_place(
+            context.state, settings["city"], settings["country"], self._source.find_place,
+            "meteo non disponibile: rete o servizio non raggiungibili",
+        )
         forecast, fetched_at, stale = self._forecast(context.state, place, context.now)
         days = forecast.from_day(context.now.date())
         if not days:
             raise PluginError("previsioni del meteo non disponibili per oggi")
         view = WeatherView(place=place, current=forecast.current, days=days, fetched_at=fetched_at, stale=stale)
         return draw_weather(context.size, view, context.now)
-
-    def _place(self, state: dict[str, Any], query: list[str]) -> Place:
-        if state.get("query") == query:
-            try:
-                return parse_place(state.get("place"))
-            except QuadrettoError:
-                log.warning("località salvata non valida: la cerco di nuovo")
-        name, hint, country = query
-        try:
-            place = self._source.find_place(name, hint, COUNTRIES[country])
-        except PluginError:
-            raise
-        except QuadrettoError as error:
-            raise PluginError("meteo non disponibile: rete o servizio non raggiungibili") from error
-        # Cambiando località, le previsioni salvate non valgono più.
-        state.clear()
-        state["query"] = query
-        state["place"] = place.raw()
-        return place
 
     def _saved(self, state: dict[str, Any]) -> tuple[Forecast, dt.datetime] | None:
         fetched_at = _timestamp(state.get("fetched_at"))
