@@ -17,7 +17,8 @@ from PIL import Image
 
 from ..display.base import Display
 from .config import Config, PlaylistItem, load_config
-from .errors import NothingToShow, PluginError, QuadrettoError
+from .errors import AlreadyRunning, NothingToShow, PluginError, QuadrettoError
+from .expiry import remove_expired
 from .imaging import PANEL_SIZE, prepare
 from .paths import plugin_data_dir
 from .plugin import RenderContext
@@ -88,6 +89,7 @@ class Runner:
         self._rng = rng or random.Random()
 
     def run_once(self, now: datetime, force: bool = False) -> RunResult:
+        self._remove_expired(now)
         config = load_config(self._data_dir / SETTINGS_FILE)
         state = load_state(self._data_dir / STATE_FILE)
         decision = decide(config, state, now, self._rng, force)
@@ -112,6 +114,14 @@ class Runner:
         save_state(self._data_dir / STATE_FILE, state)
         outcome = Outcome.FAILED if failures else Outcome.SKIPPED
         return RunResult(outcome, state.last_error or "nessun elemento ha qualcosa da mostrare")
+
+    def _remove_expired(self, now: datetime) -> None:
+        """Anche in pausa notturna. Se non si riesce a scrivere, lo schermo si aggiorna lo stesso."""
+        try:
+            for item_id in remove_expired(self._registry, self._data_dir / SETTINGS_FILE, now.date()):
+                log.info("%s: scaduto, tolto dalla playlist", item_id)
+        except (OSError, AlreadyRunning) as error:
+            log.warning("elementi scaduti non tolti (%s)", type(error).__name__)
 
     def _render(
         self, item: PlaylistItem, config: Config, state: State, now: datetime

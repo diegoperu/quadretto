@@ -17,7 +17,8 @@
   <input id="{{ name }}" name="{{ name }}" type="number" inputmode="numeric" step="1" min="{{ field.minimum | int }}" max="{{ field.maximum | int }}" value="{{ value }}" required>
   <p class="aiuto">Da {{ field.minimum | int }} a {{ field.maximum | int }}.</p>
   {% elif field.type == 'date' %}
-  <input id="{{ name }}" name="{{ name }}" type="date" value="{{ value }}" required>
+  <input id="{{ name }}" name="{{ name }}" type="date" value="{{ value }}"{% if not field.optional %} required{% endif %}>
+  {% if field.optional %}<p class="aiuto">Se la lasci vuota non c'è scadenza.</p>{% endif %}
   {% elif field.type == 'time' %}
   <input id="{{ name }}" name="{{ name }}" type="time" value="{{ value }}" required>
   {% elif field.type == 'text' %}

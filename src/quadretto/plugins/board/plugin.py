@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Mapping
 from typing import Any
 
@@ -72,10 +73,16 @@ def fit(draw: ImageDraw.ImageDraw, text: str, width: int, height: int) -> tuple[
 
 
 class BoardPlugin(Plugin):
+    def expired(self, settings: Mapping[str, Any], today: dt.date) -> bool:
+        # Il giorno indicato è compreso; senza data il messaggio resta.
+        return bool(settings["until"]) and today > dt.date.fromisoformat(settings["until"])
+
     def render(self, context: RenderContext, settings: Mapping[str, Any]) -> Image.Image:
         title, text = settings["title"].strip(), settings["text"].strip()
         if not title and not text:
             raise NothingToShow("la lavagna è vuota")
+        if self.expired(settings, context.now.date()):
+            raise NothingToShow("il messaggio è scaduto")
         image, draw = new_canvas(context.size)
         width, height = context.size
         usable = width - 2 * MARGIN

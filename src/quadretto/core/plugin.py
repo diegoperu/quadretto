@@ -15,7 +15,7 @@ import random
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +34,17 @@ class RenderContext:
 
 
 class Plugin(ABC):
+    def expired(self, settings: Mapping[str, Any], today: date) -> bool:
+        """Vero se l'elemento non avrà mai più nulla da mostrare: viene tolto dalla playlist.
+
+        Ciò che è vuoto solo per ora, o ritorna ogni anno, non è scaduto.
+        """
+        return False
+
+    def initial_settings(self, today: date) -> Mapping[str, Any]:
+        """Valori di un elemento appena aggiunto, dove il predefinito fisso del manifest non basta."""
+        return {}
+
     @abstractmethod
     def render(self, context: RenderContext, settings: Mapping[str, Any]) -> Image.Image:
         """Restituisce un'immagine di dimensione `context.size`.

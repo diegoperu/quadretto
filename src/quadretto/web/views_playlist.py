@@ -105,7 +105,9 @@ def add():
         plugin=info.id,
         enabled=True,
         duration_minutes=60,
-        settings=validate_settings(info.fields, {}),
+        settings=validate_settings(
+            info.fields, app_services.registry.create(info.id).initial_settings(app_services.now().date())
+        ),
     )
 
     def append(config: Config) -> Config:
@@ -164,6 +166,9 @@ def item(item_id: str):
     common, errors = read_fields(ITEM_FIELDS, request.form)
     settings, setting_errors = read_fields(info.fields, request.form, PLUGIN_PREFIX)
     errors.update(setting_errors)
+    if not errors and app_services.registry.create(info.id).expired(settings, app_services.now().date()):
+        # Salvandolo sparirebbe dalla playlist entro pochi minuti: di solito è una data scritta male.
+        errors["expired"] = "La data è già passata: scegline una da oggi in poi."
     if errors:
         return _rejected(errors, "playlist.item", item_id=item_id)
 

@@ -381,6 +381,17 @@ class PlaylistPagesTest(WebTestCase):
         self.post(f"/playlist/{new_id}/elimina")
         self.assertEqual([item.id for item in self.config().items], ["foto", "capodanno"])
 
+    def test_past_date_is_refused_instead_of_vanishing_later(self):
+        self.post("/playlist/capodanno", {"enabled": "1", "duration_minutes": "15", "s_title": "x",
+                                          "s_date": "2020-01-01", "s_colour": "red"})
+        self.assertNotIn("date", self.config().items[1].settings)
+        self.assertIn("La data è già passata", self.get("/playlist/capodanno").get_data(as_text=True))
+
+    def test_new_countdown_starts_in_the_future(self):
+        self.now = self.now.replace(year=2030)
+        self.post("/playlist/aggiungi", {"plugin": "countdown"})
+        self.assertEqual(self.config().items[-1].settings["date"], "2031-01-01")
+
     def test_unknown_plugin_and_item(self):
         before = self.config()
         self.post("/playlist/aggiungi", {"plugin": "../../etc"})
@@ -510,10 +521,12 @@ class TextFieldPageTest(WebTestCase):
         item_id = next(i.id for i in load_config(self.data / "settings.json").items if i.plugin == "board")
         page = self.get(f"/playlist/{item_id}").get_data(as_text=True)
         self.assertIn("<textarea", page)
+        self.assertRegex(page, r'name="s_until" type="date" value="">')
         response = self.post(f"/playlist/{item_id}", {"duration_minutes": "30", "enabled": "1", "s_title": "Spesa",
                                                       "s_text": "Latte\r\nUova", "s_align": "left",
-                                                      "s_colour": "green"})
+                                                      "s_colour": "green", "s_until": "2030-05-01"})
         self.assertEqual(response.status_code, 303)
         item = next(i for i in load_config(self.data / "settings.json").items if i.id == item_id)
         self.assertEqual(item.settings["text"], "Latte\nUova")
+        self.assertEqual(item.settings["until"], "2030-05-01")
         self.assertIn("Latte\nUova", self.get(f"/playlist/{item_id}").get_data(as_text=True))

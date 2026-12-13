@@ -27,10 +27,17 @@ def long_date(day: dt.date) -> str:
 
 
 class CountdownPlugin(Plugin):
+    def expired(self, settings: Mapping[str, Any], today: dt.date) -> bool:
+        return today > dt.date.fromisoformat(settings["date"])
+
+    def initial_settings(self, today: dt.date) -> Mapping[str, Any]:
+        # Come il titolo predefinito: il prossimo Capodanno.
+        return {"date": dt.date(today.year + 1, 1, 1).isoformat()}
+
     def render(self, context: RenderContext, settings: Mapping[str, Any]) -> Image.Image:
         target = dt.date.fromisoformat(settings["date"])
         days = (target - context.now.date()).days
-        if days < 0:
+        if self.expired(settings, context.now.date()):
             raise NothingToShow("la data è passata")
 
         accent = _COLOURS[settings["colour"]]

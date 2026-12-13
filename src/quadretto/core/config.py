@@ -6,13 +6,14 @@ Le impostazioni specifiche di un plugin restano un oggetto generico: le valida c
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from .errors import SettingsError
 from .jsonfile import read_json, write_json
+from .lock import shared_lock_file
 from .schema import Field, validate_settings
 
 SETTINGS_VERSION = 1
@@ -160,3 +161,11 @@ def save_config(path: Path, config: Config) -> None:
     data = config_to_dict(config)
     parse_config(data)
     write_json(path, data)
+
+
+def update_config(path: Path, change: Callable[[Config], Config]) -> Config:
+    """Leggi-modifica-scrivi sotto blocco: web e renderer scrivono lo stesso file."""
+    with shared_lock_file(path.with_name(f"{path.name}.lock")):
+        updated = change(load_config(path))
+        save_config(path, updated)
+        return updated

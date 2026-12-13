@@ -37,6 +37,8 @@ class Field:
     choices: tuple[str, ...] = ()
     # Nomi da mostrare per le scelte (D31), nello stesso ordine di `choices`; vuoto = si mostra il valore.
     choice_labels: tuple[str, ...] = ()
+    # Solo per le date (D36): la stringa vuota significa "nessuna data".
+    optional: bool = False
 
     def label_for(self, choice: str) -> str:
         if self.choice_labels and choice in self.choices:
@@ -105,6 +107,8 @@ def _choice(field: Field, value: Any) -> str:
 
 
 def _date(field: Field, value: Any) -> str:
+    if field.optional and value == "":
+        return value
     if isinstance(value, str) and DATE_PATTERN.fullmatch(value):
         try:
             dt.date.fromisoformat(value)
@@ -133,7 +137,7 @@ _VALIDATORS: dict[str, Callable[[Field, Any], Any]] = {
 
 _COMMON_KEYS = {"key", "type", "label", "default"}
 # Chiavi facoltative per tipo: i manifest che non le usano continuano a valere.
-_OPTIONAL_KEYS = {"choice": {"choice_labels"}}
+_OPTIONAL_KEYS = {"choice": {"choice_labels"}, "date": {"optional"}}
 _EXTRA_KEYS = {
     "string": {"max_length"},
     "text": {"max_length"},
@@ -194,6 +198,11 @@ def parse_field(raw: Any) -> Field:
             ):
                 raise SettingsError(f"campo {key}: nomi delle scelte non validi")
             limits["choice_labels"] = tuple(labels)
+
+    if "optional" in raw:
+        if type(raw["optional"]) is not bool:
+            raise SettingsError(f"campo {key}: 'optional' deve essere vero o falso")
+        limits["optional"] = raw["optional"]
 
     field = Field(key=key, type=kind, label=label, default=raw["default"], **limits)
     field.validate(field.default)

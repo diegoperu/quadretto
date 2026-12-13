@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import unittest
+from datetime import timedelta
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -19,7 +20,7 @@ from quadretto.web.forms import read_fields
 from tests.support import at
 
 FIELD = parse_field({"key": "msg", "type": "text", "label": "Messaggio", "default": "ciao", "max_length": 50})
-DEFAULTS = {"title": "Spesa", "text": "Latte\nUova", "align": "centre", "colour": "blue"}
+DEFAULTS = {"title": "Spesa", "text": "Latte\nUova", "until": "", "align": "centre", "colour": "blue"}
 
 
 def render(**changes):
@@ -75,6 +76,29 @@ class BoardTest(unittest.TestCase):
             render(title="  ", text=" \n ")
         render(title="", text="Solo testo")
         render(title="Solo titolo", text="")
+
+    def test_expiry_is_optional_and_includes_the_chosen_day(self):
+        today = at(10).date()
+        render(until="")
+        render(until=today.isoformat())
+        render(until=(today + timedelta(days=1)).isoformat())
+        with self.assertRaisesRegex(NothingToShow, "scaduto"):
+            render(until=(today - timedelta(days=1)).isoformat())
+
+    def test_saved_boards_without_expiry_stay_valid(self):
+        fields = PluginRegistry().info("board").fields
+        self.assertEqual(validate_settings(fields, {"title": "Spesa", "text": "Latte"})["until"], "")
+
+    def test_optional_date_accepts_only_empty_or_a_real_date(self):
+        raw = {"key": "d", "type": "date", "label": "D", "default": "", "optional": True}
+        field = parse_field(raw)
+        self.assertEqual(read_fields([field], {"d": ""}), ({"d": ""}, {}))
+        for bad in ("2027-02-30", "domani", None, 0):
+            with self.subTest(bad), self.assertRaises(SettingsError):
+                field.validate(bad)
+        for broken in ({**raw, "optional": "si"}, {**raw, "optional": False}):
+            with self.subTest(broken), self.assertRaises(SettingsError):
+                parse_field(broken)
 
     def test_short_text_is_big_and_long_text_still_fits(self):
         big, _ = fit(self.draw, "Ciao", 720, 330)

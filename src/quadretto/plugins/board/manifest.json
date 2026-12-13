@@ -1,12 +1,13 @@
 {
   "id": "board",
   "name": "Lavagna",
-  "version": "1.0.0",
-  "description": "Un messaggio per la famiglia: un titolo e un testo libero, grande quanto basta per riempire lo schermo.",
+  "version": "1.1.0",
+  "description": "Un messaggio per la famiglia: un titolo e un testo libero, grande quanto basta per riempire lo schermo. Se scade, si toglie dalla playlist.",
   "photographic": false,
   "settings": [
     {"key": "title", "type": "string", "label": "Titolo (facoltativo)", "default": "Promemoria", "max_length": 40},
     {"key": "text", "type": "text", "label": "Testo", "default": "Scrivi qui il messaggio.", "max_length": 400},
+    {"key": "until", "type": "date", "label": "Mostra fino al (facoltativo)", "default": "", "optional": true},
     {
       "key": "align",
       "type": "choice",

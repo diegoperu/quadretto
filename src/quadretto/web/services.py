@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,7 +9,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from ..core.config import Config, load_config, save_config
+from ..core.config import Config, load_config, update_config
 from ..core.paths import plugin_data_dir
 from ..core.registry import PluginRegistry
 from ..core.runner import SETTINGS_FILE, STATE_FILE
@@ -24,20 +23,16 @@ EXTENSION_KEY = "quadretto"
 
 
 class ConfigStore:
-    """Leggi-modifica-scrivi delle impostazioni, una modifica alla volta (più richieste web in parallelo)."""
+    """Lettura e modifica delle impostazioni."""
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        self._lock = threading.Lock()
 
     def load(self) -> Config:
         return load_config(self._path)
 
     def update(self, change: Callable[[Config], Config]) -> Config:
-        with self._lock:
-            updated = change(load_config(self._path))
-            save_config(self._path, updated)
-            return updated
+        return update_config(self._path, change)
 
 
 @dataclass(frozen=True)
