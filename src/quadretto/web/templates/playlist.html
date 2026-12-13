@@ -21,7 +21,7 @@
         {% endif %}
         <div class="testo">
           <strong><a href="{{ url_for('playlist.item', item_id=item.id) }}">{{ name }}</a></strong>
-          <small>{{ item.duration_minutes | duration }}{% if not item.enabled %} · <span class="etichetta-stato">spento</span>{% endif %}</small>
+          <small>{{ item.duration_minutes | duration }}{% if item.id == config.wake_item %} · al risveglio{% endif %}{% if not item.enabled %} · <span class="etichetta-stato">spento</span>{% endif %}</small>
         </div>
         <form method="post" action="{{ url_for('playlist.move', item_id=item.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -54,8 +54,17 @@
     <form class="modulo" method="post" action="{{ url_for('playlist.general') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {{ field_input(order_fields[0], config.order) }}
+      <p class="aiuto">A caso: l'ordine si mescola ogni volta che salvi queste opzioni, poi resta quello.</p>
       {% for field in pause_fields %}{{ field_input(field, config.night_pause | attr(field.key), 'pausa_') }}{% endfor %}
       <p class="nota">Durante la pausa il pannello resta fermo (e si aggiorna comunque una volta al giorno, come chiede il produttore).</p>
+      <div class="gruppo">
+        <label for="risveglio">Al risveglio mostra</label>
+        <select id="risveglio" name="risveglio">
+          <option value="">Quello che tocca</option>
+          {% for value, label in wake_choices %}<option value="{{ value }}"{% if value == config.wake_item %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <p class="aiuto">È il primo che compare alla fine della pausa notturna. Resta per la sua durata, poi la rotazione continua da lì. Senza pausa notturna non ha effetto.</p>
+      </div>
       <button class="primario" type="submit">Salva</button>
     </form>
   </section>

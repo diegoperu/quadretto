@@ -94,7 +94,7 @@ class Runner:
         self._remove_expired(now)
         config = load_config(self._data_dir / SETTINGS_FILE)
         state = load_state(self._data_dir / STATE_FILE)
-        decision = decide(config, state, now, self._rng, force)
+        decision = decide(config, state, now, force)
         if not decision.refresh:
             return RunResult(Outcome.SKIPPED, decision.reason)
 
@@ -152,6 +152,7 @@ class Runner:
 
         state.current_item = item.id
         state.shown_at = now
+        state.record(now, item.plugin)
         state.plugin_state[item.id] = plugin_state
         known = {entry.id for entry in config.items}
         state.plugin_state = {key: value for key, value in state.plugin_state.items() if key in known}

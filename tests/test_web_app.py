@@ -480,10 +480,51 @@ class RibbonTest(unittest.TestCase):
         self.assertEqual([s.plugin for s in items[:3]], ["photos", "countdown", "photos"])
         self.assertTrue(all(s.start + s.width <= 95.9 for s in items))
 
-    def test_random_order_draws_the_future_as_unknown(self):
-        ribbon = self.ribbon(order="random")
-        self.assertFalse(ribbon.predictable)
-        self.assertEqual([s.kind for s in ribbon.segments if s.kind != "night"], ["item", "unknown"])
+    def covered(self, ribbon):
+        """Percentuale del giorno disegnata, senza contare due volte le sovrapposizioni."""
+        total, edge = 0.0, 0.0
+        for segment in sorted(ribbon.segments, key=lambda s: s.start):
+            end = segment.start + segment.width
+            total += max(0.0, end - max(segment.start, edge))
+            edge = max(edge, end)
+        return total
+
+    def test_random_order_fills_the_rest_of_the_day_too(self):
+        ribbon = self.ribbon(order="random", shuffle_seed=5)
+        items = [s for s in ribbon.segments if s.kind == "item"]
+        self.assertGreater(len(items), 5)
+        self.assertEqual({s.kind for s in ribbon.segments}, {"item", "night"})
+
+    def test_history_fills_the_past(self):
+        from quadretto.core.config import parse_config
+        from quadretto.core.state import Aired
+        from quadretto.web.status import day_ribbon
+
+        config = parse_config({"version": 1, "playlist": [
+            {"id": "foto", "plugin": "photos", "duration_minutes": 60},
+            {"id": "cd", "plugin": "countdown", "duration_minutes": 30},
+        ]})
+        yesterday = NOW.replace(day=10, hour=22, minute=40)
+        history = [Aired(yesterday, "weather"), Aired(NOW.replace(hour=7, minute=0), "countdown"),
+                   Aired(NOW.replace(hour=14, minute=0), "photos")]
+        state = State(current_item="foto", shown_at=NOW.replace(hour=14, minute=0), history=history)
+        ribbon = day_ribbon(config, state, NOW)
+        self.assertAlmostEqual(self.covered(ribbon), 100, places=1)
+        items = [s for s in ribbon.segments if s.kind == "item"]
+        self.assertEqual([s.plugin for s in items[:3]], ["weather", "countdown", "photos"])
+        # La foto in onda è disegnata una volta sola, non anche dalla storia.
+        self.assertEqual(sum(1 for s in items if s.start == items[2].start), 1)
+
+    def test_removed_current_item_keeps_the_bar_full(self):
+        from quadretto.core.config import parse_config
+        from quadretto.core.state import Aired
+        from quadretto.web.status import day_ribbon
+
+        config = parse_config({"version": 1, "playlist": [{"id": "cd", "plugin": "countdown"}]})
+        shown = NOW.replace(hour=14, minute=0)
+        state = State(current_item="tolto", shown_at=shown,
+                      history=[Aired(NOW.replace(day=10, hour=22), "board"), Aired(shown, "board")])
+        self.assertAlmostEqual(self.covered(day_ribbon(config, state, NOW)), 100, places=1)
 
     def test_nothing_shown_yet_draws_only_the_pause(self):
         from quadretto.core.config import default_config
@@ -512,6 +553,99 @@ class UpcomingTimesTest(unittest.TestCase):
         # foto finisce alle 23:00 = inizio pausa: il prossimo parte alle 07:00 del giorno dopo.
         self.assertEqual(starts, ["12 07:00", "12 07:30"])
         self.assertEqual(status.pause_label, "23:00–07:00")
+
+
+class WakeProjectionTest(unittest.TestCase):
+    PLAYLIST = [
+        {"id": "foto", "plugin": "photos", "duration_minutes": 60},
+        {"id": "cd", "plugin": "countdown", "duration_minutes": 30},
+        {"id": "meteo", "plugin": "weather", "duration_minutes": 45},
+    ]
+
+    def status(self, shown, now, current="foto", **general):
+        from quadretto.core.config import parse_config
+        from quadretto.core.registry import PluginRegistry
+        from quadretto.web.status import build_status
+
+        config = parse_config({"version": 1, "playlist": self.PLAYLIST, "wake_item": "meteo", **general})
+        state = State(current_item=current, shown_at=shown)
+        return build_status(config, state, Path("."), PluginRegistry(), now)
+
+    def starts(self, status):
+        return [(e.item.id, e.starts_at.strftime("%d %H:%M") if e.starts_at else None) for e in status.upcoming]
+
+    def test_wake_item_comes_first_after_the_pause_then_the_rotation_follows_it(self):
+        late = NOW.replace(hour=22, minute=10)
+        status = self.status(late - timedelta(minutes=10), late)
+        self.assertEqual(self.starts(status), [("meteo", "12 07:00"), ("cd", "12 08:45")])
+
+    def test_wake_item_cuts_a_long_item_short(self):
+        morning = NOW.replace(hour=6, minute=30)
+        status = self.status(morning, morning)
+        self.assertEqual(status.next_change.strftime("%H:%M"), "07:00")
+        self.assertEqual(self.starts(status)[0], ("meteo", "11 07:00"))
+        items = [s for s in status.ribbon.segments if s.kind == "item"]
+        self.assertEqual([s.plugin for s in items[:3]], ["photos", "weather", "photos"])
+        self.assertAlmostEqual(items[0].start + items[0].width, items[1].start, places=2)
+
+    def test_current_wake_item_is_listed_when_it_returns_in_the_morning(self):
+        late = NOW.replace(hour=22, minute=30)
+        status = self.status(late, late, current="meteo")
+        self.assertEqual(self.starts(status)[0], ("meteo", "12 07:00"))
+
+    def test_without_wake_item_the_rotation_resumes(self):
+        late = NOW.replace(hour=22, minute=10)
+        status = self.status(late - timedelta(minutes=10), late, wake_item="")
+        self.assertEqual(self.starts(status), [("cd", "12 07:00"), ("meteo", "12 07:30")])
+
+
+class ShuffleSaveTest(WebTestCase):
+    def test_saving_the_options_shuffles_again(self):
+        self.login()
+        seeds = set()
+        for _ in range(4):
+            self.post("/playlist/generale", {"order": "random", "pausa_enabled": "1",
+                                             "pausa_start": "23:00", "pausa_end": "07:00"})
+            seeds.add(load_config(self.data / "settings.json").shuffle_seed)
+        self.assertGreater(len(seeds), 1)
+
+
+class WakeSettingPageTest(WebTestCase):
+    def save(self, **extra):
+        return self.post("/playlist/generale", {"order": "sequential", "pausa_enabled": "1",
+                                                "pausa_start": "23:00", "pausa_end": "07:00", **extra})
+
+    def stored(self):
+        return load_config(self.data / "settings.json").wake_item
+
+    def test_choose_keep_and_clear(self):
+        self.login()
+        self.assertEqual(self.save(risveglio="capodanno").status_code, 303)
+        self.assertEqual(self.stored(), "capodanno")
+        page = self.get("/playlist").get_data(as_text=True)
+        self.assertRegex(page, r'<option value="capodanno" selected>2\. ')
+        self.assertIn("al risveglio", page)
+        self.save()
+        self.assertEqual(self.stored(), "capodanno")
+        self.save(risveglio="")
+        self.assertEqual(self.stored(), "")
+
+    def test_only_existing_items_are_accepted(self):
+        self.login()
+        for bad in ("inesistente", "../settings", "x" * 500):
+            with self.subTest(bad=bad[:20]):
+                self.assertEqual(self.save(risveglio=bad).status_code, 303)
+                self.assertEqual(self.stored(), "")
+
+    def test_labels_are_escaped(self):
+        self.login()
+        self.post("/playlist/aggiungi", {"plugin": "board"})
+        item_id = next(i.id for i in load_config(self.data / "settings.json").items if i.plugin == "board")
+        self.post(f"/playlist/{item_id}", {"duration_minutes": "30", "enabled": "1", "s_title": "<b>x</b>",
+                                           "s_text": "y", "s_align": "left", "s_colour": "green", "s_until": ""})
+        page = self.get("/playlist").get_data(as_text=True)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", page)
+        self.assertNotIn("<b>x</b>", page)
 
 
 class TextFieldPageTest(WebTestCase):

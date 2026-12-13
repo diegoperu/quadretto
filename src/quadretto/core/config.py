@@ -22,6 +22,8 @@ MAX_DURATION_MINUTES = 24 * 60
 MAX_ITEMS = 32
 MAX_PLUGIN_SETTINGS = 32
 MAX_SETTINGS_BYTES = 256 * 1024
+# Seme con cui si mescola la playlist nell'ordine casuale: resta lo stesso finché non si salvano le opzioni.
+SHUFFLE_SEEDS = 2**32
 
 ITEM_ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 PLUGIN_ID_PATTERN = re.compile(r"[a-z][a-z0-9_]{1,31}")
@@ -84,6 +86,10 @@ class Config:
     night_pause: NightPause
     display: DisplaySettings
     items: tuple[PlaylistItem, ...]
+    # Elemento da mostrare al primo cambio dopo la pausa notturna; vuoto = quello che tocca. L'identificativo di un
+    # elemento poi tolto o scaduto resta senza effetto.
+    wake_item: str = ""
+    shuffle_seed: int = 0
 
 
 def _parse_item(raw: Any) -> PlaylistItem:
@@ -103,7 +109,8 @@ def _parse_item(raw: Any) -> PlaylistItem:
 
 
 def parse_config(raw: Any) -> Config:
-    if not isinstance(raw, Mapping) or not set(raw) <= {"version", "order", "night_pause", "display", "playlist"}:
+    top_keys = {"version", "order", "night_pause", "display", "playlist", "wake_item", "shuffle_seed"}
+    if not isinstance(raw, Mapping) or not set(raw) <= top_keys:
         raise SettingsError("file delle impostazioni non valido")
     version = raw.get("version")
     if type(version) is not int or version != SETTINGS_VERSION:
@@ -115,11 +122,19 @@ def parse_config(raw: Any) -> Config:
     if len({item.id for item in items}) != len(items):
         raise SettingsError("la playlist contiene identificativi ripetuti")
     order = validate_settings(ORDER_FIELDS, {"order": raw["order"]} if "order" in raw else {})["order"]
+    wake_item = raw.get("wake_item", "")
+    if not isinstance(wake_item, str) or (wake_item and not ITEM_ID_PATTERN.fullmatch(wake_item)):
+        raise SettingsError("elemento del risveglio non valido")
+    seed = raw.get("shuffle_seed", 0)
+    if type(seed) is not int or not 0 <= seed < SHUFFLE_SEEDS:
+        raise SettingsError("ordine casuale non valido")
     return Config(
         order=order,
         night_pause=NightPause(**validate_settings(NIGHT_PAUSE_FIELDS, raw.get("night_pause", {}))),
         display=DisplaySettings(**validate_settings(DISPLAY_FIELDS, raw.get("display", {}))),
         items=items,
+        wake_item=wake_item,
+        shuffle_seed=seed,
     )
 
 
@@ -133,6 +148,8 @@ def config_to_dict(config: Config) -> dict[str, Any]:
         "order": config.order,
         "night_pause": asdict(config.night_pause),
         "display": asdict(config.display),
+        "wake_item": config.wake_item,
+        "shuffle_seed": config.shuffle_seed,
         "playlist": [
             {
                 "id": item.id,

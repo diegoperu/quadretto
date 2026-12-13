@@ -4,15 +4,23 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from .jsonfile import read_json, write_json
 
 MAX_STATE_BYTES = 4 * 1024 * 1024
+# La pagina "Ora" disegna la giornata: basta ricordare cosa è andato in onda da ieri.
+HISTORY_SPAN = timedelta(hours=48)
+MAX_HISTORY = 256
 
 log = logging.getLogger(__name__)
+
+
+class Aired(NamedTuple):
+    at: datetime
+    plugin: str
 
 
 @dataclass
@@ -23,6 +31,13 @@ class State:
     image_digest: str | None = None
     last_error: str | None = None
     plugin_state: dict[str, dict[str, Any]] = field(default_factory=dict)
+    history: list[Aired] = field(default_factory=list)
+
+    def record(self, moment: datetime, plugin: str) -> None:
+        """Aggiunge ciò che va in onda ora; toglie il vecchio e ciò che risulta nel futuro (orologio tornato
+        indietro)."""
+        kept = [entry for entry in self.history if timedelta(0) <= moment - entry.at <= HISTORY_SPAN]
+        self.history = [*kept[-(MAX_HISTORY - 1):], Aired(moment, plugin)]
 
 
 def _text(value: Any) -> str | None:
@@ -40,6 +55,18 @@ def _moment(value: Any) -> datetime | None:
     return moment
 
 
+def _history(value: Any) -> list[Aired]:
+    if not isinstance(value, list) or len(value) > MAX_HISTORY:
+        raise ValueError("storia non valida")
+    entries = []
+    for at, plugin in value:
+        moment = _moment(at)
+        if moment is None or not isinstance(plugin, str):
+            raise ValueError("storia non valida")
+        entries.append(Aired(moment, plugin))
+    return entries
+
+
 def load_state(path: Path) -> State:
     try:
         raw = read_json(path, MAX_STATE_BYTES)
@@ -53,6 +80,7 @@ def load_state(path: Path) -> State:
             image_digest=_text(raw["image_digest"]),
             last_error=_text(raw["last_error"]),
             plugin_state=plugin_state,
+            history=_history(raw.get("history", [])),  # assente negli stati salvati prima
         )
     except FileNotFoundError:
         return State()
@@ -69,4 +97,5 @@ def save_state(path: Path, state: State) -> None:
         "image_digest": state.image_digest,
         "last_error": state.last_error,
         "plugin_state": state.plugin_state,
+        "history": [[entry.at.isoformat(), entry.plugin] for entry in state.history],
     })

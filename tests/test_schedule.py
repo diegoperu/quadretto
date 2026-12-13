@@ -1,8 +1,8 @@
-import random
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
-from quadretto.core.config import NightPause
+from quadretto.core.config import NightPause, config_to_dict, parse_config
+from quadretto.core.errors import SettingsError
 from quadretto.core.schedule import decide, in_night_pause
 from quadretto.core.state import State
 
@@ -29,11 +29,10 @@ class NightPauseTest(unittest.TestCase):
 
 class DecideTest(unittest.TestCase):
     def setUp(self):
-        self.rng = random.Random(1)
         self.config = config_with(item("a"), item("b"), item("c"))
 
     def decide(self, state, now, config=None, force=False):
-        return decide(config or self.config, state, now, self.rng, force)
+        return decide(config or self.config, state, now, force)
 
     def showing(self, item_id, minutes_ago, now):
         moment = now - timedelta(minutes=minutes_ago)
@@ -97,15 +96,84 @@ class DecideTest(unittest.TestCase):
         self.assertEqual(ids(self.decide(self.showing("b", 5, now), now, config)), ["c", "a"])
         self.assertEqual(ids(self.decide(self.showing("gone", 5, now), now, config)), ["a", "c"])
 
-    def test_random_order_never_repeats_the_current_item_first(self):
+    def rotation(self, seed, current="a"):
         now = at(12)
-        config = config_with(item("a"), item("b"), item("c"), order="random")
-        seen = set()
-        for _ in range(50):
-            order = ids(self.decide(self.showing("a", 60, now), now, config))
+        config = config_with(*(item(name) for name in "abcde"), order="random", shuffle_seed=seed)
+        return ids(self.decide(self.showing(current, 60, now), now, config))
+
+    def test_random_order_is_shuffled_but_repeatable(self):
+        for seed in range(20):
+            order = self.rotation(seed)
+            self.assertEqual(order, self.rotation(seed))
             self.assertEqual(order[-1], "a")
-            seen.add(order[0])
-        self.assertEqual(seen, {"b", "c"})
+            self.assertEqual(sorted(order), list("abcde"))
+        self.assertGreater(len({tuple(self.rotation(seed)) for seed in range(20)}), 5)
+
+    def test_random_order_follows_one_fixed_cycle(self):
+        seen, current = [], "a"
+        for _ in range(10):
+            current = self.rotation(7, current)[0]
+            seen.append(current)
+        self.assertEqual(seen[:5], seen[5:])
+        self.assertEqual(sorted(seen[:5]), list("abcde"))
+
+    def test_shuffle_seed_is_validated(self):
+        for bad in (-1, 2**32, "7", 1.5, True, None):
+            with self.subTest(bad=bad), self.assertRaises(SettingsError):
+                config_with(item("a"), shuffle_seed=bad)
+
+
+class WakeItemTest(unittest.TestCase):
+    def decide(self, shown_at, now, force=False, **general):
+        config = config_with(item("a"), item("b"), item("c"), **{"wake_item": "c", **general})
+        state = State(current_item="a", shown_at=shown_at, refreshed_at=shown_at)
+        return decide(config, state, now, force)
+
+    def test_first_change_after_the_pause_is_the_wake_item(self):
+        decision = self.decide(at(22, 30), at(7, day=12))
+        self.assertEqual(decision.reason, "risveglio")
+        self.assertEqual(ids(decision), ["c", "a", "b"])
+        self.assertFalse(decision.must_refresh)
+
+    def test_wake_item_replaces_an_item_that_has_not_expired_yet(self):
+        self.assertEqual(ids(self.decide(at(6, 30, day=12), at(7, 2, day=12)))[0], "c")
+
+    def test_nothing_changes_during_the_pause(self):
+        self.assertFalse(self.decide(at(22, 30), at(6, 55, day=12)).refresh)
+
+    def test_only_once_after_each_pause(self):
+        self.assertFalse(self.decide(at(7, 2, day=12), at(7, 7, day=12)).refresh)
+        self.assertEqual(ids(self.decide(at(7, 2, day=12), at(8, 2, day=12))), ["b", "c", "a"])
+
+    def test_manual_refresh_as_first_change_after_the_pause(self):
+        decision = self.decide(at(22, 30), at(7, 1, day=12), force=True)
+        self.assertEqual(ids(decision)[0], "c")
+        self.assertTrue(decision.must_refresh)
+
+    def test_manual_refresh_during_the_pause_keeps_the_rotation(self):
+        self.assertEqual(ids(self.decide(at(22, 30), at(2, day=12), force=True))[0], "b")
+
+    def test_no_effect_without_a_usable_item_or_pause(self):
+        shown, now = at(6, 30, day=12), at(7, 2, day=12)
+        self.assertFalse(self.decide(shown, now, wake_item="").refresh)
+        self.assertFalse(self.decide(shown, now, wake_item="tolto").refresh)
+        self.assertFalse(self.decide(shown, now, night_pause={"enabled": False}).refresh)
+        disabled = config_with(item("a"), item("c", enabled=False), wake_item="c")
+        state = State(current_item="a", shown_at=shown, refreshed_at=shown)
+        self.assertFalse(decide(disabled, state, now).refresh)
+
+    def test_change_of_the_clock_does_not_lose_the_wake_up(self):
+        summer = timezone(timedelta(hours=2))
+        now = datetime(2027, 3, 28, 7, 2, tzinfo=summer)
+        shown = datetime(2027, 3, 27, 22, 30, tzinfo=timezone(timedelta(hours=1)))
+        self.assertEqual(ids(self.decide(shown, now))[0], "c")
+
+    def test_setting_is_saved_and_validated(self):
+        config = config_with(item("a"), wake_item="a")
+        self.assertEqual(parse_config(config_to_dict(config)).wake_item, "a")
+        for bad in ("../x", "A", 3, None):
+            with self.subTest(bad=bad), self.assertRaises(SettingsError):
+                config_with(item("a"), wake_item=bad)
 
 
 if __name__ == "__main__":

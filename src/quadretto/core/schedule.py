@@ -5,7 +5,7 @@ Limiti del pannello (indicazioni del produttore): almeno 180 s tra due aggiornam
 
 from __future__ import annotations
 
-import random
+import hashlib
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
@@ -28,14 +28,63 @@ class Decision:
     must_refresh: bool = False
 
 
+def has_night_pause(pause: NightPause) -> bool:
+    """Inizio uguale a fine significa nessuna pausa."""
+    return pause.enabled and pause.start != pause.end
+
+
 def in_night_pause(pause: NightPause, moment: time) -> bool:
-    """La finestra può attraversare la mezzanotte; inizio uguale a fine significa nessuna pausa."""
-    if not pause.enabled or pause.start == pause.end:
+    """La finestra può attraversare la mezzanotte."""
+    if not has_night_pause(pause):
         return False
     start, end = time.fromisoformat(pause.start), time.fromisoformat(pause.end)
     if start < end:
         return start <= moment < end
     return moment >= start or moment < end
+
+
+def pause_end_after(pause: NightPause, moment: datetime) -> datetime:
+    """La prima fine di pausa successiva a `moment`."""
+    end = time.fromisoformat(pause.end)
+    candidate = moment.replace(hour=end.hour, minute=end.minute, second=0, microsecond=0)
+    return candidate if candidate > moment else candidate + timedelta(days=1)
+
+
+def wake_item(config: Config) -> PlaylistItem | None:
+    """L'elemento scelto per il risveglio; None se non scelto, spento, tolto o se non c'è pausa notturna."""
+    if not has_night_pause(config.night_pause):
+        return None
+    return next((item for item in config.items if item.enabled and item.id == config.wake_item), None)
+
+
+def _wake_due(config: Config, shown_at: datetime | None, now: datetime) -> PlaylistItem | None:
+    """L'elemento del risveglio, se la pausa è finita e da allora non è ancora cambiato nulla."""
+    item = wake_item(config)
+    if item is None or shown_at is None or in_night_pause(config.night_pause, now.time()):
+        return None
+    # Nel fuso di adesso: la notte del cambio dell'ora la fine della pausa non deve spostarsi.
+    return item if pause_end_after(config.night_pause, shown_at.astimezone(now.tzinfo)) <= now else None
+
+
+def rotation_order(config: Config) -> tuple[PlaylistItem, ...]:
+    """L'ordine in cui gli elementi vanno in onda. Quello casuale dipende solo dal seme e dagli identificativi: non
+    cambia tra un'esecuzione e l'altra, quindi la web può mostrare cosa verrà."""
+    if config.order != "random":
+        return config.items
+
+    def rank(item: PlaylistItem) -> bytes:
+        return hashlib.sha256(f"{config.shuffle_seed}/{item.id}".encode()).digest()
+
+    return tuple(sorted(config.items, key=rank))
+
+
+def rotation_after(config: Config, item_id: str | None) -> list[PlaylistItem]:
+    """Elementi attivi nell'ordine di rotazione, da quello dopo `item_id` (che, se attivo, è l'ultimo)."""
+    ordered = list(rotation_order(config))
+    position = next((n for n, item in enumerate(ordered) if item.id == item_id), None)
+    if position is not None:
+        ordered = ordered[position + 1:] + ordered[:position + 1]
+    return [item for item in ordered if item.enabled]
 
 
 def _elapsed(since: datetime | None, now: datetime) -> timedelta | None:
@@ -48,24 +97,15 @@ def _elapsed(since: datetime | None, now: datetime) -> timedelta | None:
     return max(delta, timedelta(0))
 
 
-def _candidates(
-    config: Config, current_id: str | None, rng: random.Random, advance: bool
-) -> tuple[PlaylistItem, ...]:
+def _candidates(config: Config, current_id: str | None, advance: bool) -> tuple[PlaylistItem, ...]:
     """Elementi da provare in ordine: se uno non produce nulla si passa al successivo."""
-    ordered = list(config.items)
-    position = next((n for n, item in enumerate(ordered) if item.id == current_id), None)
-    if position is not None:
-        ordered = ordered[position + 1:] + ordered[:position + 1]
-    others = [item for item in ordered if item.enabled and item.id != current_id]
-    current = [item for item in ordered if item.enabled and item.id == current_id]
-    if config.order == "random":
-        rng.shuffle(others)
+    ordered = rotation_after(config, current_id)
+    others = [item for item in ordered if item.id != current_id]
+    current = [item for item in ordered if item.id == current_id]
     return tuple(others + current) if advance else tuple(current + others)
 
 
-def decide(
-    config: Config, state: State, now: datetime, rng: random.Random, force: bool = False
-) -> Decision:
+def decide(config: Config, state: State, now: datetime, force: bool = False) -> Decision:
     """`now` è l'ora locale con fuso. `force` (richiesta manuale) ignora scadenza e pausa, non i 180 s."""
     enabled = [item for item in config.items if item.enabled]
     if not enabled:
@@ -84,17 +124,26 @@ def decide(
         or shown >= timedelta(minutes=current.duration_minutes) - TICK_TOLERANCE
     )
     paused = in_night_pause(config.night_pause, now.time())
+    wake = _wake_due(config, state.shown_at, now)
 
     if not force and not overdue:
         if paused:
             return Decision(False, "pausa notturna")
-        if not expired:
+        if not expired and wake is None:
             return Decision(False, "l'elemento corrente non è ancora scaduto")
 
+    if wake is not None:
+        # Primo per il risveglio; se non ha nulla da mostrare o fallisce, la rotazione prosegue dopo di lui.
+        return Decision(
+            True,
+            "richiesta manuale" if force else "risveglio",
+            candidates=_candidates(config, wake.id, advance=False),
+            must_refresh=force or overdue,
+        )
     advance = force or (expired and not paused)
     return Decision(
         True,
         "richiesta manuale" if force else "aggiornamento previsto",
-        candidates=_candidates(config, state.current_item, rng, advance),
+        candidates=_candidates(config, state.current_item, advance),
         must_refresh=force or overdue,
     )

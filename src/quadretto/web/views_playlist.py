@@ -18,6 +18,7 @@ from ..core.config import (
     MAX_ITEMS,
     NIGHT_PAUSE_FIELDS,
     ORDER_FIELDS,
+    SHUFFLE_SEEDS,
     Config,
     DisplaySettings,
     NightPause,
@@ -25,6 +26,7 @@ from ..core.config import (
 )
 from ..core.errors import PluginError, SettingsError
 from ..core.preview import PreviewStatus, image_path, read_status, request_preview
+from ..core.registry import PluginInfo
 from ..core.schema import validate_settings
 from .app import wants_json
 from .forms import read_fields
@@ -35,6 +37,7 @@ blueprint = Blueprint("playlist", __name__)
 PLUGIN_PREFIX = "s_"
 # Tra due anteprime chieste col pulsante: il disegno occupa la CPU del Pi e il meteo chiama la rete.
 PREVIEW_PAUSE = timedelta(seconds=15)
+MAX_CHOICE_DETAIL = 30
 
 
 def _item(config: Config, item_id: str) -> PlaylistItem:
@@ -55,15 +58,36 @@ def _rejected(errors: dict[str, str], target: str = "playlist.index", **values):
     return redirect(url_for(target, **values), code=303)
 
 
+def _detail(item: PlaylistItem, info: PluginInfo | None) -> str:
+    """Il primo testo scritto nelle impostazioni, per distinguere due elementi dello stesso modulo."""
+    for field in info.fields if info else ():
+        value = item.settings.get(field.key)
+        if field.type in ("string", "text") and isinstance(value, str) and value.strip():
+            line = value.strip().splitlines()[0]
+            return line if len(line) <= MAX_CHOICE_DETAIL else f"{line[:MAX_CHOICE_DETAIL - 1]}…"
+    return ""
+
+
+def _wake_choices(config: Config, plugins: dict[str, PluginInfo]) -> list[tuple[str, str]]:
+    choices = []
+    for number, item in enumerate(config.items, start=1):
+        info = plugins.get(item.plugin)
+        parts = (info.name if info else item.plugin, _detail(item, info), "" if item.enabled else "spento")
+        choices.append((item.id, f"{number}. " + " · ".join(part for part in parts if part)))
+    return choices
+
+
 @blueprint.get("/playlist")
 def index():
     app_services = services()
     config = app_services.settings.load()
+    plugins = app_services.registry.available()
     return render_template(
         "playlist.html",
         config=config,
+        wake_choices=_wake_choices(config, plugins),
         previews={item.id: read_status(app_services.config.data_dir, item.id) for item in config.items},
-        plugins=app_services.registry.available(),
+        plugins=plugins,
         max_items=MAX_ITEMS,
         order_fields=ORDER_FIELDS,
         pause_fields=NIGHT_PAUSE_FIELDS,
@@ -78,9 +102,20 @@ def general():
     errors.update(pause_errors)
     if errors:
         return _rejected(errors)
-    services().settings.update(
-        lambda config: replace(config, order=order["order"], night_pause=NightPause(**pause))
-    )
+    wake = request.form.get("risveglio")  # assente: resta la scelta salvata
+
+    def save(config: Config) -> Config:
+        if wake and wake not in {item.id for item in config.items}:
+            raise SettingsError("Al risveglio: scegli un elemento della playlist.")
+        # Ogni salvataggio rimescola l'ordine casuale.
+        return replace(config, order=order["order"], night_pause=NightPause(**pause),
+                       wake_item=config.wake_item if wake is None else wake,
+                       shuffle_seed=secrets.randbelow(SHUFFLE_SEEDS))
+
+    try:
+        services().settings.update(save)
+    except SettingsError as error:
+        return _rejected({"risveglio": str(error)})
     return _done("Rotazione salvata.")
 
 

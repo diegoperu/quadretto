@@ -40,9 +40,6 @@
         <defs>
           <pattern id="righe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="tratto" x1="0" y1="0" x2="0" y2="8"/></pattern>
         </defs>
-        {% for segment in ribbon.segments if segment.kind == 'unknown' %}
-        <rect class="ignoto" x="{{ segment.start }}%" width="{{ segment.width }}%" height="34"/>
-        {% endfor %}
         {% for segment in ribbon.segments if segment.kind == 'item' %}
         <rect class="voce {{ magnet(segment.plugin) }}" x="{{ segment.start }}%" width="{{ segment.width }}%" height="34"/>
         {% endfor %}
@@ -59,8 +56,6 @@
       {% if status.pause_label %}<li><span class="campione notte"></span>Pausa notturna</li>{% endif %}
       <li><span class="campione adesso"></span>Adesso</li>
     </ul>
-    {% if not ribbon.predictable %}<p class="nota">Ordine casuale: il quadretto sceglie a caso ad ogni cambio, quindi i prossimi non si possono disegnare.</p>{% endif %}
-    <p class="nota">Prima di ciò che è in onda il nastro resta vuoto: il quadretto non tiene la storia della giornata.</p>
   </section>
 
   <section class="sezione" aria-labelledby="dopo-titolo">
@@ -76,7 +71,7 @@
       <li><div class="testo"><strong>Nessun altro elemento attivo</strong><small><a href="{{ url_for('playlist.index') }}">Vai alla playlist</a></small></div></li>
       {% endfor %}
     </ol>
-    {% if status.random_order %}<p class="nota">Ordine casuale: l'elenco mostra gli elementi attivi, non l'ordine in cui usciranno.</p>{% endif %}
+    {% if status.random_order %}<p class="nota">Ordine casuale: si rimescola quando salvi ordine e pausa nella playlist.</p>{% endif %}
     <p><a href="{{ url_for('playlist.index') }}">Modifica la playlist</a></p>
   </section>
 </div>
