@@ -14,8 +14,8 @@ from quadretto.core.imaging import PURE_PALETTE
 from quadretto.core.plugin import RenderContext
 from quadretto.core.registry import PluginRegistry
 from quadretto.core.schema import MAX_TEXT_LINES, parse_field, validate_settings
-from quadretto.core.text import load_font
-from quadretto.plugins.board.plugin import MIN_SIZE, BoardPlugin, fit, wrap
+from quadretto.core.text import load_font, wrap
+from quadretto.plugins.board.plugin import MIN_SIZE, BoardPlugin, fit
 from quadretto.web.forms import read_fields
 from tests.support import at
 

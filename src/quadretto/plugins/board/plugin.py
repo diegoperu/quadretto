@@ -6,12 +6,12 @@ import datetime as dt
 from collections.abc import Mapping
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 from quadretto.core.errors import NothingToShow
 from quadretto.core.imaging import BLACK, BLUE, GREEN, ORANGE, RED
 from quadretto.core.plugin import Plugin, RenderContext
-from quadretto.core.text import draw_fitted, load_font, new_canvas
+from quadretto.core.text import draw_fitted, fit_text, load_font, new_canvas
 
 _COLOURS = {"red": RED, "blue": BLUE, "green": GREEN, "orange": ORANGE, "black": BLACK}
 MARGIN = 40
@@ -25,51 +25,9 @@ STEP = 4
 LINE_SPACING = 1.22
 
 
-def _split_long_word(draw: ImageDraw.ImageDraw, word: str, font: ImageFont.FreeTypeFont, width: int) -> list[str]:
-    """Una parola più larga della riga si spezza per lettere: mai testo fuori dallo schermo."""
-    pieces, current = [], ""
-    for char in word:
-        if current and draw.textlength(current + char, font=font) > width:
-            pieces.append(current)
-            current = char
-        else:
-            current += char
-    return pieces + [current]
-
-
-def wrap(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, width: int) -> list[str]:
-    """Va a capo per parole; gli a capo scritti dall'utente si rispettano, le righe vuote restano."""
-    lines: list[str] = []
-    for paragraph in text.split("\n"):
-        current = ""
-        for word in paragraph.split():
-            for piece in _split_long_word(draw, word, font, width):
-                trial = f"{current} {piece}" if current else piece
-                if current and draw.textlength(trial, font=font) > width:
-                    lines.append(current)
-                    current = piece
-                else:
-                    current = trial
-        lines.append(current)
-    return lines
-
-
 def fit(draw: ImageDraw.ImageDraw, text: str, width: int, height: int) -> tuple[int, list[str]]:
     """Il corpo più grande con cui il testo sta nel riquadro; se nemmeno il minimo basta, l'ultima riga finisce con «…»."""
-    for size in range(MAX_SIZE, MIN_SIZE - 1, -STEP):
-        font = load_font(size)
-        lines = wrap(draw, text, font, width)
-        if len(lines) * size * LINE_SPACING <= height:
-            return size, lines
-    font = load_font(MIN_SIZE)
-    lines = wrap(draw, text, font, width)
-    rows = max(1, int(height // (MIN_SIZE * LINE_SPACING)))
-    kept = lines[:rows]
-    last = kept[-1]
-    while last and draw.textlength(last + "…", font=font) > width:
-        last = last[:-1]
-    kept[-1] = last + "…"
-    return MIN_SIZE, kept
+    return fit_text(draw, text, width, height, MAX_SIZE, MIN_SIZE, STEP, LINE_SPACING)
 
 
 class BoardPlugin(Plugin):

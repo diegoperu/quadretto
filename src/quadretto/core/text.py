@@ -72,3 +72,60 @@ def draw_centered(
 ) -> None:
     """Scrive il testo centrato, riducendo il corpo e infine troncando se non entra in `max_width`."""
     draw_fitted(draw, centre, text, size, fill, max_width, bold, anchor="mm")
+
+
+def _split_long_word(draw: ImageDraw.ImageDraw, word: str, font: ImageFont.FreeTypeFont, width: int) -> list[str]:
+    """Una parola più larga della riga si spezza per lettere: mai testo fuori dallo schermo."""
+    pieces, current = [], ""
+    for char in word:
+        if current and draw.textlength(current + char, font=font) > width:
+            pieces.append(current)
+            current = char
+        else:
+            current += char
+    return pieces + [current]
+
+
+def wrap(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, width: int) -> list[str]:
+    """Va a capo per parole; gli a capo scritti dall'utente si rispettano, le righe vuote restano."""
+    lines: list[str] = []
+    for paragraph in text.split("\n"):
+        current = ""
+        for word in paragraph.split():
+            for piece in _split_long_word(draw, word, font, width):
+                trial = f"{current} {piece}" if current else piece
+                if current and draw.textlength(trial, font=font) > width:
+                    lines.append(current)
+                    current = piece
+                else:
+                    current = trial
+        lines.append(current)
+    return lines
+
+
+def fit_text(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    width: int,
+    height: int,
+    max_size: int,
+    min_size: int,
+    step: int,
+    line_spacing: float,
+) -> tuple[int, list[str]]:
+    """Il corpo più grande (da `max_size` a `min_size`) con cui il testo sta nel riquadro, con le sue righe.
+
+    Se nemmeno il minimo basta, le righe sono quelle che entrano e l'ultima finisce con «…».
+    """
+    for size in range(max_size, min_size - 1, -step):
+        lines = wrap(draw, text, load_font(size), width)
+        if len(lines) * size * line_spacing <= height:
+            return size, lines
+    font = load_font(min_size)
+    rows = max(1, int(height // (min_size * line_spacing)))
+    kept = wrap(draw, text, font, width)[:rows]
+    last = kept[-1]
+    while last and draw.textlength(last + "…", font=font) > width:
+        last = last[:-1]
+    kept[-1] = last + "…"
+    return min_size, kept

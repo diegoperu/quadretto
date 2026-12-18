@@ -1,0 +1,28 @@
+{
+  "id": "quotes",
+  "name": "Frase del giorno",
+  "version": "1.0.0",
+  "description": "Una frase dall'elenco della famiglia, la stessa per tutto il giorno. Le frasi passano tutte, in ordine mescolato, prima di ripetersi.",
+  "photographic": false,
+  "settings": [
+    {
+      "key": "colour",
+      "type": "choice",
+      "label": "Colore delle virgolette",
+      "default": "blue",
+      "choices": ["red", "blue", "green", "orange", "black"],
+      "choice_labels": ["Rosso", "Blu", "Verde", "Arancione", "Nero"]
+    },
+    {
+      "key": "quotes",
+      "type": "list",
+      "label": "Frasi",
+      "default": [],
+      "max_items": 100,
+      "fields": [
+        {"key": "text", "type": "string", "label": "Frase", "default": "", "max_length": 140},
+        {"key": "author", "type": "string", "label": "Autore (facoltativo)", "default": "", "max_length": 40}
+      ]
+    }
+  ]
+}
