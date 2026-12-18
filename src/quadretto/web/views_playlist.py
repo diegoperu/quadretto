@@ -203,7 +203,7 @@ def item(item_id: str):
     app_services = services()
     current = _item(app_services.settings.load(), item_id)
     info = app_services.registry.available().get(current.plugin)
-    if request.method == "GET":
+    if request.method != "POST":  # anche HEAD: solo POST passa dal controllo CSRF
         return render_template("elemento.html", item=current, info=info, item_fields=ITEM_FIELDS,
                                prefix=PLUGIN_PREFIX, preview=read_status(app_services.config.data_dir, item_id),
                                lists=list_sections(app_services.registry, current, info) if info else [])

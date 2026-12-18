@@ -41,7 +41,7 @@ def login():
         return redirect(url_for("now.index"))
     if not app_services.passwords.is_set():
         return render_template("accesso.html", unavailable=True), 503
-    if request.method == "GET":
+    if request.method != "POST":  # anche HEAD: solo POST passa dal controllo CSRF e conta come tentativo
         return render_template("accesso.html")
 
     address = client_address()

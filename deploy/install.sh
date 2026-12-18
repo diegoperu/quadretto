@@ -123,6 +123,19 @@ web_server() {
     rm -f /etc/nginx/sites-enabled/default
     nginx -t
     systemctl enable nginx
+    # Protezioni systemd (D56): se nginx non riparte con queste, si torna senza e l'installazione si ferma.
+    local hardening=/etc/systemd/system/nginx.service.d/quadretto-hardening.conf
+    if ! cmp -s "$files/nginx-hardening.conf" "$hardening"; then
+        install -d -m 0755 "${hardening%/*}"
+        install -m 0644 "$files/nginx-hardening.conf" "$hardening"
+        systemctl daemon-reload
+        if ! systemctl restart nginx; then
+            rm -f "$hardening"
+            systemctl daemon-reload
+            systemctl restart nginx
+            die "nginx non parte con le protezioni systemd: tolte, interfaccia ripristinata"
+        fi
+    fi
     systemctl reload-or-restart nginx
     if [[ ! -s $web_data/password ]]; then
         echo "password dell'interfaccia non impostata: eseguire (in un terminale)"
@@ -194,14 +207,39 @@ automatic_updates() {
     install -m 0644 "$files/unattended-upgrades.conf" /etc/apt/apt.conf.d/52quadretto
 }
 
+# Le reti IPv4 private a cui è collegato il Pi (di solito una), per aprire il firewall solo a quelle. Una rete pubblica
+# non viene mai aperta: il quadretto non va esposto fuori da casa.
+home_networks() {
+    local network found=()
+    while read -r network; do
+        if [[ $network =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+/([89]|[12][0-9]|30)$ ]]; then
+            found+=("$network")
+        fi
+    done < <(ip -4 route show proto kernel scope link | awk '{print $1}' | sort -u)
+    (( ${#found[@]} )) || die "nessuna rete privata di casa trovata: il firewall non viene cambiato"
+    if (( ${#found[@]} == 1 )); then
+        echo "${found[0]}"
+    else
+        local IFS=,
+        echo "{ ${found[*]} }"
+    fi
+}
+
 apply_firewall() {
     step "firewall"
-    nft -c -f "$files/nftables.conf"
-    if cmp -s "$files/nftables.conf" /etc/nftables.conf && systemctl is-enabled --quiet nftables; then
+    local networks rules
+    networks=$(home_networks)
+    rules=$(mktemp)
+    sed "s|@LAN@|$networks|g" "$files/nftables.conf" > "$rules"
+    nft -c -f "$rules"
+    echo "rete di casa: $networks"
+    if cmp -s "$rules" /etc/nftables.conf && systemctl is-enabled --quiet nftables; then
+        rm -f "$rules"
         echo "già attivo"
         return
     fi
-    install -m 0755 "$files/nftables.conf" /etc/nftables.conf
+    install -m 0755 "$rules" /etc/nftables.conf
+    rm -f "$rules"
     # Rete di sicurezza: senza conferma entro 3 minuti le regole vengono tolte. Il caricamento all'avvio resta spento
     # fino alla conferma, così anche un riavvio toglie regole che chiudono fuori.
     systemctl disable --quiet nftables.service

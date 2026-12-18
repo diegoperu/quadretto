@@ -92,7 +92,7 @@ def add(item_id: str, key: str):
 @blueprint.route(f"{_BASE}/<ref>", methods=["GET", "POST"])
 def edit(item_id: str, key: str, ref: str):
     item, info, field = _target(services().settings.load(), item_id, key)
-    if request.method == "GET":
+    if request.method != "POST":  # anche HEAD: solo POST passa dal controllo CSRF
         try:
             rows = stored_rows(item, field)
             row = rows[_find(rows, ref)]

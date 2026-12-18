@@ -84,7 +84,7 @@ def _check_request() -> Response | None:
     g.session_renewed = renewed
     if valid or request.endpoint in PUBLIC_ENDPOINTS:
         return None
-    if wants_json() or request.method != "GET":
+    if wants_json() or request.method not in ("GET", "HEAD"):
         return jsonify(error="accesso richiesto", message="Accesso scaduto: ricarica la pagina ed entra di nuovo."), 401
     return redirect(url_for("auth.login"))
 

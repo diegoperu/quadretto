@@ -809,3 +809,28 @@ class MagnetPageTest(WebTestCase):
         with self.app.test_request_context():
             self.assertEqual(legend(("weather", "sun_moon", "photos", "countdown", "recurrences")),
                              [("m-yellow", "Cielo"), ("m-blue", "Foto"), ("m-red", "Ricorrenze e conti")])
+
+
+class HeadRequestTest(WebTestCase):
+    """HEAD non è protetta dal CSRF: non deve mai modificare nulla né contare come tentativo di accesso."""
+
+    def head(self, path, data=None):
+        return self.client.open(path, method="HEAD", base_url=BASE, data=data or {})
+
+    def test_head_never_saves(self):
+        self.login()
+        before = load_config(self.data / "settings.json")
+        form = {"duration_minutes": "33", "s_title": "x", "s_date": "2027-01-01", "s_colour": "red"}
+        self.assertEqual(self.head("/playlist/capodanno", form).status_code, 200)
+        self.assertEqual(load_config(self.data / "settings.json"), before)
+        self.post("/playlist/aggiungi", {"plugin": "recurrences"})
+        item_id = load_config(self.data / "settings.json").items[-1].id
+        before = load_config(self.data / "settings.json")
+        self.assertEqual(self.head(f"/playlist/{item_id}/elenco/entries/zz", {"r_name": "x"}).status_code, 303)
+        self.assertEqual(load_config(self.data / "settings.json"), before)
+
+    def test_head_on_login_is_not_a_failed_attempt(self):
+        for _ in range(10):
+            self.assertEqual(self.head("/accesso", {"password": "sbagliata"}).status_code, 200)
+        self.assertEqual(self.throttle.retry_after("127.0.0.1"), 0)
+        self.assertEqual(self.head("/playlist").status_code, 302)

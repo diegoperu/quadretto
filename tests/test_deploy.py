@@ -74,8 +74,31 @@ class WebDeployTest(unittest.TestCase):
 
     def test_firewall_opens_the_web_only_to_the_home_network(self):
         rules = [line.strip() for line in self.read("nftables.conf").splitlines() if "{ 80, 443 }" in line]
-        self.assertEqual(rules, ["ip saddr 192.168.1.0/24 tcp dport { 80, 443 } accept",
+        self.assertEqual(rules, ["ip saddr @LAN@ tcp dport { 80, 443 } accept",
                                  "ip6 saddr fe80::/10 tcp dport { 80, 443 } accept"])
+        # La rete di casa non è scritta nel file: la ricava install.sh, solo tra le reti private.
+        self.assertNotRegex(self.read("nftables.conf"), r"\d+\.\d+\.\d+\.\d+/")
+        script = (DEPLOY / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('sed "s|@LAN@|$networks|g"', script)
+        self.assertIn(r"^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)", script)
+
+    def test_ssh_is_key_only_without_root_or_tunnels(self):
+        config = self.read("sshd-quadretto.conf").splitlines()
+        for line in ("PasswordAuthentication no", "PermitRootLogin no", "AllowTcpForwarding no", "MaxAuthTries 3"):
+            with self.subTest(line):
+                self.assertIn(line, config)
+
+    def test_nginx_and_certificate_units_are_sandboxed(self):
+        for name, caps in (("nginx-hardening.conf", "CapabilityBoundingSet=CAP_NET_BIND_SERVICE"),
+                           ("quadretto-cert.service", "CapabilityBoundingSet=\n")):
+            unit = self.read(name)
+            for line in ("ProtectSystem=strict", "NoNewPrivileges=yes", "PrivateDevices=yes",
+                         "SystemCallFilter=@system-service", "MemoryDenyWriteExecute=yes", caps):
+                with self.subTest(name=name, line=line):
+                    self.assertIn(line if line.endswith("\n") else f"\n{line}", unit)
+        self.assertIn("IPAddressDeny=any", self.read("quadretto-cert.service"))
+        script = (DEPLOY / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('install -m 0644 "$files/nginx-hardening.conf" "$hardening"', script)
 
 
 if __name__ == "__main__":
