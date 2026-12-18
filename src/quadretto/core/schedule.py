@@ -105,8 +105,21 @@ def _candidates(config: Config, current_id: str | None, advance: bool) -> tuple[
     return tuple(others + current) if advance else tuple(current + others)
 
 
-def decide(config: Config, state: State, now: datetime, force: bool = False) -> Decision:
-    """`now` è l'ora locale con fuso. `force` (richiesta manuale) ignora scadenza e pausa, non i 180 s."""
+def manual_next(config: Config, state: State, now: datetime) -> PlaylistItem | None:
+    """Il primo elemento che proverebbe un «aggiorna ora» semplice adesso (per dare un nome al pulsante)."""
+    wake = _wake_due(config, state.shown_at, now)
+    if wake is not None:
+        return wake
+    return next(iter(_candidates(config, state.current_item, advance=True)), None)
+
+
+def decide(
+    config: Config, state: State, now: datetime, force: bool = False, requested_item: str | None = None
+) -> Decision:
+    """`now` è l'ora locale con fuso. `force` (richiesta manuale) ignora scadenza e pausa, non i 180 s.
+
+    `requested_item` (solo con `force`): l'elemento chiesto dalla web va per primo, se è attivo.
+    """
     enabled = [item for item in config.items if item.enabled]
     if not enabled:
         return Decision(False, "playlist vuota")
@@ -125,6 +138,15 @@ def decide(config: Config, state: State, now: datetime, force: bool = False) -> 
     )
     paused = in_night_pause(config.night_pause, now.time())
     wake = _wake_due(config, state.shown_at, now)
+
+    requested = next((item for item in enabled if item.id == requested_item), None) if force else None
+    if requested is not None:
+        return Decision(
+            True,
+            "richiesta manuale",
+            candidates=_candidates(config, requested.id, advance=False),
+            must_refresh=True,
+        )
 
     if not force and not overdue:
         if paused:

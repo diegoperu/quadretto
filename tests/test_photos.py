@@ -300,6 +300,31 @@ class PluginTest(TempDirTestCase):
         with self.assertRaises(NothingToShow):
             self.render({})
 
+    def test_requested_photo_is_shown_without_moving_the_rotation(self):
+        library = PhotoLibrary(self.tmp, free_bytes=lambda path: 10**12)
+        red = library.add(io.BytesIO(encode(Image.new("RGB", (800, 480), (220, 30, 30)), "JPEG")))
+        library.add(io.BytesIO(encode(Image.new("RGB", (800, 480), (30, 30, 220)), "JPEG")))
+        state = {"last": red}
+        plugin = PluginRegistry().create("photos")
+        context = RenderContext((800, 480), at(10), self.tmp, state, random.Random(1), requested=red)
+        image = plugin.render(context, {"order": "sequential"})
+        self.assertGreater(image.convert("RGB").getpixel((400, 240))[0], 150)
+        self.assertEqual(state, {"last": red})
+
+    def test_unknown_or_damaged_request_falls_back_to_the_rotation(self):
+        library = PhotoLibrary(self.tmp, free_bytes=lambda path: 10**12)
+        first = library.add(io.BytesIO(encode(picture(), "JPEG")))
+        second = library.add(io.BytesIO(encode(picture(), "JPEG")))
+        plugin = PluginRegistry().create("photos")
+        for requested in ("20261211000000000000-0000000a", second):
+            with self.subTest(requested):
+                if requested == second:
+                    library.frame_path(second).write_bytes(b"guasto")
+                state = {}
+                context = RenderContext((800, 480), at(10), self.tmp, state, random.Random(1), requested=requested)
+                self.assertEqual(plugin.render(context, {"order": "sequential"}).size, (800, 480))
+                self.assertEqual(state, {"last": first})
+
     def test_damaged_frame_is_skipped(self):
         library = PhotoLibrary(self.tmp, free_bytes=lambda path: 10**12)
         first = library.add(io.BytesIO(encode(picture(), "JPEG")))

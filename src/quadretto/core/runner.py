@@ -22,6 +22,7 @@ from .expiry import remove_expired
 from .imaging import PANEL_SIZE, prepare
 from .paths import plugin_data_dir
 from .plugin import RenderContext
+from .refresh import RefreshRequest
 from .registry import PluginRegistry
 from .schedule import Decision, decide
 from .schema import validate_settings
@@ -56,6 +57,7 @@ def render_item(
     now: datetime,
     rng: random.Random,
     preview: bool = False,
+    requested: str | None = None,
 ) -> tuple[Image.Image, dict[str, Any]]:
     """Disegna un elemento pronto per il pannello. Restituisce anche la memoria aggiornata, che il chiamante può
     salvare o ignorare (l'anteprima la ignora: non deve far avanzare la rotazione delle foto)."""
@@ -70,6 +72,7 @@ def render_item(
         state=plugin_state,
         rng=rng,
         preview=preview,
+        requested=requested,
     )
     image = registry.create(item.plugin).render(context, settings)
     if len(json.dumps(plugin_state, allow_nan=False)) > MAX_PLUGIN_STATE_BYTES:
@@ -90,18 +93,20 @@ class Runner:
         self._data_dir = data_dir
         self._rng = rng or random.Random()
 
-    def run_once(self, now: datetime, force: bool = False) -> RunResult:
+    def run_once(self, now: datetime, force: bool = False, request: RefreshRequest | None = None) -> RunResult:
         self._remove_expired(now)
         config = load_config(self._data_dir / SETTINGS_FILE)
         state = load_state(self._data_dir / STATE_FILE)
-        decision = decide(config, state, now, force)
+        wanted = request.item if request else None
+        decision = decide(config, state, now, force, wanted)
         if not decision.refresh:
             return RunResult(Outcome.SKIPPED, decision.reason)
 
         failures: list[str] = []
         for item in decision.candidates:
             try:
-                image, plugin_state = self._render(item, config, state, now)
+                shown = request.show if request and item.id == wanted else None
+                image, plugin_state = self._render(item, config, state, now, shown)
             except NothingToShow as reason:
                 log.info("%s: nulla da mostrare (%s)", item.id, reason)
                 continue
@@ -126,9 +131,9 @@ class Runner:
             log.warning("elementi scaduti non tolti (%s)", type(error).__name__)
 
     def _render(
-        self, item: PlaylistItem, config: Config, state: State, now: datetime
+        self, item: PlaylistItem, config: Config, state: State, now: datetime, requested: str | None = None
     ) -> tuple[Image.Image, dict[str, Any]]:
-        return render_item(self._registry, self._data_dir, item, config, state, now, self._rng)
+        return render_item(self._registry, self._data_dir, item, config, state, now, self._rng, requested=requested)
 
     def _present(
         self,

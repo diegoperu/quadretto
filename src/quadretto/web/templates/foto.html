@@ -9,6 +9,24 @@
   {% endfor %}
 </section>
 <div class="contenuto">
+  {% if fresh %}
+  <section class="scheda appena" aria-labelledby="appena-titolo">
+    <img src="{{ url_for('photos.thumbnail', photo_id=fresh.id) }}" width="320" height="192" alt="La foto appena aggiunta">
+    <div class="sezione">
+      <h2 id="appena-titolo">Appena aggiunta</h2>
+      {% if fresh.target %}
+      <p>Entrerà da sola nella rotazione. Vuoi vederla subito sul quadretto?</p>
+      <form class="azioni" method="post" action="{{ url_for('photos.show_now', photo_id=fresh.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="primario" type="submit"{% if fresh.refusal %} disabled{% endif %}{% if fresh.available_at %} data-riattiva="{{ fresh.available_at.isoformat() }}"{% endif %}>Mostrala adesso</button>
+      </form>
+      {% if fresh.refusal %}<p class="nota"><span data-riattiva-nota="Il pannello impiega circa 50 secondi a ridisegnarsi.">{{ fresh.refusal }}</span></p>{% endif %}
+      {% else %}
+      <p>Per vederla sul quadretto serve un elemento «{{ photo_name }}» acceso nella playlist. <a href="{{ url_for('playlist.index') }}">Vai alla playlist</a></p>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
   <section class="sezione" aria-labelledby="foto-etichetta">
     <form class="modulo" method="post" action="{{ url_for('photos.upload') }}" enctype="multipart/form-data" data-carica>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

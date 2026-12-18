@@ -126,12 +126,22 @@ if __name__ == "__main__":
 
 
 class MagnetColourTest(unittest.TestCase):
-    def test_existing_modules_keep_their_colours_and_new_ones_do_not_clash(self):
-        from quadretto.web.status import FIXED_MAGNETS, magnet_colour
+    def test_families_keep_the_known_colours_and_new_modules_get_one(self):
+        from quadretto.web.status import FIXED_MAGNETS, MAGNET_COLOURS, magnet_colour, magnet_family
 
         registry = PluginRegistry()
         self.assertEqual({name: magnet_colour(name, registry) for name in ("countdown", "photos", "weather", "board", "today")},
                          {"countdown": "red", "photos": "blue", "weather": "yellow", "board": "green", "today": "orange"})
-        # Dal sesto modulo i colori si ripetono: restano distinti quelli dei primi cinque.
-        self.assertEqual(len(set(list(FIXED_MAGNETS.values())[:5])), 5)
-        self.assertEqual(magnet_colour("sconosciuto", registry), "red")
+        # Ogni modulo installato ha una famiglia: i parenti condividono il colore.
+        self.assertTrue(set(registry.available()) <= set(FIXED_MAGNETS))
+        self.assertEqual(magnet_colour("calendar", registry), magnet_colour("today", registry))
+        self.assertEqual(magnet_family("sun_moon"), "Cielo")
+        self.assertIsNone(magnet_family("sconosciuto"))
+        self.assertIn(magnet_colour("sconosciuto", registry), MAGNET_COLOURS)
+
+    def test_every_installed_module_has_a_pictogram(self):
+        from quadretto.web.pictograms import PICTOGRAMS, pictogram
+
+        self.assertTrue(set(PluginRegistry().available()) <= set(PICTOGRAMS))
+        self.assertEqual(str(pictogram("sconosciuto")), "")
+        self.assertIn('class="pitto"', str(pictogram("photos")))

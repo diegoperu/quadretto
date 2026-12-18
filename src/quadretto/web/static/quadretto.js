@@ -12,6 +12,19 @@
     });
   });
 
+  // Pulsanti fermi per la pausa minima del pannello (180 s): si riattivano da soli all'ora indicata.
+  document.querySelectorAll("button[data-riattiva]").forEach(function (button) {
+    var at = new Date(button.getAttribute("data-riattiva")).getTime();
+    if (isNaN(at)) { return; }
+    setTimeout(function () {
+      button.disabled = false;
+      var form = button.closest("form");
+      var holder = form && form.parentNode;
+      var note = holder && holder.querySelector("[data-riattiva-nota]");
+      if (note) { note.textContent = note.getAttribute("data-riattiva-nota"); }
+    }, Math.max(0, at - Date.now()) + 1000);
+  });
+
   // Caricamento delle foto: una per volta, con la barra di avanzamento.
   var upload = document.querySelector("form[data-carica]");
   if (upload && window.XMLHttpRequest && window.FormData) {
@@ -30,6 +43,7 @@
       bar.value = 0;
       var done = 0;
       var added = 0;
+      var lastAdded = "";
       var problems = [];
 
       function finish() {
@@ -37,7 +51,9 @@
         var text = added + (added === 1 ? " foto aggiunta." : " foto aggiunte.");
         report.textContent = [text].concat(problems).join(" ");
         if (added) {
-          setTimeout(function () { window.location.reload(); }, 1500);
+          // Si torna alla pagina con l'ultima foto aggiunta, per offrire «Mostrala adesso».
+          var target = upload.action + "?nuova=" + encodeURIComponent(lastAdded);
+          setTimeout(function () { window.location.assign(target); }, 1500);
         } else {
           submit.disabled = false;
         }
@@ -70,6 +86,7 @@
           try { answer = JSON.parse(request.responseText); } catch (error) { answer = {}; }
           if (request.status === 200 && answer.ok) {
             added += 1;
+            if (answer.added && answer.added.length) { lastAdded = String(answer.added[answer.added.length - 1]); }
           } else {
             problems.push("Foto " + position + ": " + (answer.message || "non è stata accettata."));
           }

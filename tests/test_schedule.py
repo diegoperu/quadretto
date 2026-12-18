@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from quadretto.core.config import NightPause, config_to_dict, parse_config
 from quadretto.core.errors import SettingsError
-from quadretto.core.schedule import decide, in_night_pause
+from quadretto.core.schedule import decide, in_night_pause, manual_next
 from quadretto.core.state import State
 
 from .support import at, config_with, item
@@ -70,6 +70,31 @@ class DecideTest(unittest.TestCase):
         decision = self.decide(self.showing("a", 5, now), now, force=True)
         self.assertEqual(ids(decision), ["b", "c", "a"])
         self.assertTrue(decision.must_refresh)
+
+    def test_requested_item_goes_first_even_at_night_but_not_within_180_seconds(self):
+        now = at(2)
+        decision = decide(self.config, self.showing("a", 5, now), now, force=True, requested_item="c")
+        self.assertEqual(ids(decision), ["c", "a", "b"])
+        self.assertTrue(decision.must_refresh)
+        self.assertFalse(decide(self.config, self.showing("a", 2, now), now, True, "c").refresh)
+
+    def test_requested_item_already_on_air_is_drawn_again(self):
+        now = at(12)
+        self.assertEqual(ids(decide(self.config, self.showing("a", 5, now), now, True, "a")), ["a", "b", "c"])
+
+    def test_requested_item_off_or_unknown_or_without_force_is_ignored(self):
+        now = at(12)
+        config = config_with(item("a"), item("b"), item("c", enabled=False))
+        for requested in ("c", "zz"):
+            with self.subTest(requested):
+                self.assertEqual(ids(decide(config, self.showing("a", 5, now), now, True, requested)), ["b", "a"])
+        self.assertFalse(decide(self.config, self.showing("a", 5, now), now, False, "c").refresh)
+
+    def test_manual_next_names_what_aggiorna_ora_tries_first(self):
+        now = at(12)
+        self.assertEqual(manual_next(self.config, self.showing("a", 5, now), now).id, "b")
+        self.assertEqual(manual_next(config_with(item("a")), self.showing("a", 5, now), now).id, "a")
+        self.assertIsNone(manual_next(config_with(), State(), now))
 
     def test_night_pause_holds_the_panel(self):
         now = at(1)

@@ -4,9 +4,15 @@ import unittest
 from quadretto.core.config import save_config
 from quadretto.core.registry import PluginRegistry
 from quadretto.core.runner import SETTINGS_FILE, STATE_FILE, Outcome, Runner
+from quadretto.core.refresh import RefreshRequest
 from quadretto.core.state import load_state
 
 from .support import BROKEN, EMPTY, SOLID, FakeDisplay, TempDirTestCase, at, config_with, item, manifest
+
+
+# Ricorda il contenuto chiesto dalla web, per vedere a chi arriva.
+ECHO = SOLID.replace('context.state["count"] = context.state.get("count", 0) + 1',
+                     'context.state["requested"] = context.requested')
 
 
 class RunnerTest(TempDirTestCase):
@@ -16,6 +22,7 @@ class RunnerTest(TempDirTestCase):
             "solid": (manifest("solid"), SOLID),
             "broken": (manifest("broken"), BROKEN),
             "empty": (manifest("empty"), EMPTY),
+            "echo": (manifest("echo"), ECHO),
         })
         self.display = FakeDisplay()
         self.data = self.tmp / "data"
@@ -35,6 +42,16 @@ class RunnerTest(TempDirTestCase):
         self.assertFalse(upside_down)
         self.assertEqual(self.state().current_item, "a")
         self.assertEqual(self.state().plugin_state, {"a": {"count": 1}})
+
+    def test_requested_item_and_content_reach_only_that_item(self):
+        self.configure(item("a", "echo"), item("b", "echo"), item("c", "echo", settings={"colour": "blue"}))
+        self.runner.run_once(at(10))
+        self.runner.run_once(at(11), force=True, request=RefreshRequest("c", "foto-1"))
+        self.assertEqual(self.state().current_item, "c")
+        self.assertEqual(self.state().plugin_state["c"], {"requested": "foto-1"})
+        self.runner.run_once(at(12), force=True, request=RefreshRequest())
+        self.assertEqual(self.state().current_item, "a")
+        self.assertEqual(self.state().plugin_state["a"], {"requested": None})
 
     def test_identical_image_does_not_flash_the_panel_until_a_day_has_passed(self):
         self.configure(item("a"), night_pause={"enabled": False})

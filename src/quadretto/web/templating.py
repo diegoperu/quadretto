@@ -8,7 +8,8 @@ from flask import Flask, request
 
 from .forms import display_value, input_name
 from .services import services
-from .status import magnet_colour
+from .pictograms import pictogram
+from .status import magnet_colour, magnet_family
 
 WEEKDAYS = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
 
@@ -51,12 +52,25 @@ def decimal(value: float, digits: int = 1) -> str:
     return f"{value:.{digits}f}".replace(".", ",")
 
 
+def legend(plugin_ids) -> list[tuple[str, str]]:
+    """Voci della legenda del nastro: una per famiglia presente (classe del colore, nome), nell'ordine di comparsa."""
+    names = services().registry.available()
+    entries: dict[str, tuple[str, str]] = {}
+    for plugin_id in plugin_ids:
+        family = magnet_family(plugin_id)
+        label = family or (names[plugin_id].name if plugin_id in names else plugin_id)
+        entries.setdefault(label, ("m-" + magnet_colour(plugin_id, services().registry), label))
+    return list(entries.values())
+
+
 def register_filters(app: Flask) -> None:
     app.jinja_env.filters.update(clock=clock, moment=moment, duration=duration, uptime=uptime,
                                  field_value=display_value, decimal=decimal)
     app.jinja_env.globals.update(
         input_name=input_name,
         magnet=lambda plugin_id: "m-" + magnet_colour(plugin_id, services().registry),
+        pictogram=pictogram,
+        legend=legend,
     )
 
     @app.context_processor

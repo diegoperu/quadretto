@@ -33,6 +33,9 @@ class RenderContext:
     rng: random.Random
     # Vero per l'anteprima della web: chi ha contenuti solo in certi giorni mostra il prossimo.
     preview: bool = False
+    # Un contenuto preciso chiesto dalla web con «aggiorna ora» (es. la foto appena caricata). Il plugin decide cosa
+    # significa; se non lo riconosce lo ignora. Mostrarlo non deve far avanzare la sua rotazione.
+    requested: str | None = None
 
 
 class Plugin(ABC):

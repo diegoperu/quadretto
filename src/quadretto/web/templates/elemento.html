@@ -50,9 +50,10 @@
   {% else %}
   <p class="avviso errore avviso-in-pagina" role="alert">Il modulo di questo elemento non è installato: puoi solo toglierlo dalla playlist.</p>
   {% endif %}
-  <form method="post" action="{{ url_for('playlist.remove', item_id=item.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="pericolo" type="submit">Togli dalla playlist</button>
-  </form>
+  <section class="sezione zona-togli" aria-labelledby="togli-titolo">
+    <h2 id="togli-titolo">Togliere l'elemento</h2>
+    <p class="nota">Per una pausa basta togliere la spunta ad «Attivo» e salvare: resta con le sue impostazioni.</p>
+    <a class="pericolo" href="{{ url_for('playlist.confirm_remove', item_id=item.id) }}">Togli dalla playlist…</a>
+  </section>
 </div>
 {% endblock %}

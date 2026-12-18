@@ -24,6 +24,12 @@ class PhotosPlugin(Plugin):
         ids = library.ids()
         if not ids:
             raise NothingToShow("nessuna foto caricata")
+        if context.requested in ids:
+            # «Mostrala adesso» dalla web: questa foto, senza toccare la memoria (la rotazione riprende da dov'era).
+            try:
+                return library.load_frame(context.requested)
+            except (PhotoNotFound, OSError, ValueError, SyntaxError) as error:
+                log.warning("foto richiesta non leggibile (%s): si prosegue con la rotazione", type(error).__name__)
         for photo_id, memory in upcoming(ids, settings["order"], context.state, context.rng):
             try:
                 frame = library.load_frame(photo_id)

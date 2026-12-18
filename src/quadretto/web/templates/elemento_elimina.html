@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Togli dalla playlist{% endblock %}
+{% block content %}
+{% set name = info.name if info else item.plugin %}
+<section class="smalto" aria-labelledby="togli-titolo">
+  <h1 id="togli-titolo">Togliere «{{ name }}{% if detail %} · {{ detail }}{% endif %}»?</h1>
+  <p class="sotto">L'elemento sparisce dalla playlist con tutte le sue impostazioni e non si può recuperare.</p>
+</section>
+<div class="contenuto">
+  {% if losses %}
+  <section class="sezione" aria-labelledby="perdi-titolo">
+    <h2 id="perdi-titolo">Si perde anche</h2>
+    <ul class="perdite">{% for loss in losses %}<li>{{ loss }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if item.plugin == "photos" %}<p class="nota">Le foto caricate restano sul quadretto: si eliminano dalla pagina Foto.</p>{% endif %}
+  <form class="azioni" method="post" action="{{ url_for('playlist.remove', item_id=item.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="pericolo" type="submit">Sì, togli</button>
+    <a class="secondario" href="{{ url_for('playlist.item', item_id=item.id) }}">Annulla</a>
+  </form>
+</div>
+{% endblock %}

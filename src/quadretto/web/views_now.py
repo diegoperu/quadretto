@@ -7,12 +7,12 @@ from werkzeug.exceptions import NotFound
 
 from .app import wants_json
 from .services import services
-from .status import PREVIEW_FILE, build_status, request_refresh
+from .status import PREVIEW_FILE, build_status, refresh_refusal, request_refresh
 
 blueprint = Blueprint("now", __name__)
 
 
-def _status():
+def current_status():
     app_services = services()
     return build_status(
         app_services.settings.load(), app_services.state(), app_services.config.data_dir,
@@ -23,7 +23,7 @@ def _status():
 @blueprint.get("/")
 def index():
     app_services = services()
-    return render_template("ora.html", status=_status(), now=app_services.now(),
+    return render_template("ora.html", status=current_status(), now=app_services.now(),
                            plugins_by_id=app_services.registry.available())
 
 
@@ -43,7 +43,7 @@ def _moment(value):
 
 @blueprint.get("/stato.json")
 def status_json():
-    status = _status()
+    status = current_status()
     return jsonify(
         current=status.current.item.id if status.current else None,
         shown_at=_moment(status.shown_at),
@@ -58,13 +58,13 @@ def status_json():
 
 @blueprint.post("/aggiorna")
 def refresh():
-    status = _status()
+    status = current_status()
     now = services().now()
+    refusal = refresh_refusal(status, now)
     if status.request_pending:
-        message, ok = "Aggiornamento già richiesto: il quadretto ci sta lavorando.", True
-    elif status.refresh_available_at is not None:
-        seconds = int((status.refresh_available_at - now).total_seconds()) + 1
-        message, ok = f"Il pannello ha appena cambiato immagine: riprova tra {seconds} secondi.", False
+        message, ok = refusal, True
+    elif refusal:
+        message, ok = refusal, False
     else:
         request_refresh(services().config.data_dir, now)
         message, ok = "Richiesta inviata: il quadretto cambia immagine in circa un minuto.", True

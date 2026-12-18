@@ -1,4 +1,4 @@
-"""Pagina "Playlist": moduli in rotazione, durata e ordine, pausa notturna, regolazioni del pannello.
+"""Pagina "Playlist": moduli in rotazione, durata e ordine, pausa notturna.
 
 I moduli di impostazione dei plugin sono generati dallo schema del manifest: un plugin nuovo non tocca questo file.
 """
@@ -13,14 +13,12 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from werkzeug.exceptions import NotFound
 
 from ..core.config import (
-    DISPLAY_FIELDS,
     ITEM_FIELDS,
     MAX_ITEMS,
     NIGHT_PAUSE_FIELDS,
     ORDER_FIELDS,
     SHUFFLE_SEEDS,
     Config,
-    DisplaySettings,
     NightPause,
     PlaylistItem,
 )
@@ -91,7 +89,6 @@ def index():
         max_items=MAX_ITEMS,
         order_fields=ORDER_FIELDS,
         pause_fields=NIGHT_PAUSE_FIELDS,
-        display_fields=DISPLAY_FIELDS,
     )
 
 
@@ -117,15 +114,6 @@ def general():
     except SettingsError as error:
         return _rejected({"risveglio": str(error)})
     return _done("Rotazione salvata.")
-
-
-@blueprint.post("/playlist/pannello")
-def panel():
-    values, errors = read_fields(DISPLAY_FIELDS, request.form)
-    if errors:
-        return _rejected(errors)
-    services().settings.update(lambda config: replace(config, display=DisplaySettings(**values)))
-    return _done("Regolazioni del pannello salvate. Si vedranno al prossimo cambio di immagine.")
 
 
 @blueprint.post("/playlist/aggiungi")
@@ -175,6 +163,29 @@ def move(item_id: str):
 
     services().settings.update(shift)
     return redirect(url_for("playlist.index"), code=303)
+
+
+def _losses(item: PlaylistItem, info: PluginInfo | None) -> list[str]:
+    """Ciò che si perde togliendo l'elemento, detto con le etichette dei campi."""
+    losses = []
+    for field in info.fields if info else ():
+        value = item.settings.get(field.key)
+        if field.type == "list" and isinstance(value, list) and value:
+            losses.append(f"{field.label}: {len(value)} {'voce' if len(value) == 1 else 'voci'}")
+        elif field.type == "secret" and isinstance(value, str) and value:
+            losses.append(f"{field.label} (salvato e non visibile: andrà reinserito)")
+        elif field.type == "text" and isinstance(value, str) and value.strip():
+            losses.append(f"{field.label}: il testo scritto")
+    return losses
+
+
+@blueprint.get("/playlist/<item_id>/elimina")
+def confirm_remove(item_id: str):
+    app_services = services()
+    current = _item(app_services.settings.load(), item_id)
+    info = app_services.registry.available().get(current.plugin)
+    return render_template("elemento_elimina.html", item=current, info=info, detail=_detail(current, info),
+                           losses=_losses(current, info))
 
 
 @blueprint.post("/playlist/<item_id>/elimina")

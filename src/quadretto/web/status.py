@@ -13,13 +13,14 @@ from itertools import islice
 from pathlib import Path
 
 from ..core.config import Config, PlaylistItem
-from ..core.jsonfile import write_atomic
 from ..core.paths import REFRESH_REQUEST_FILE
+from ..core.refresh import write_request
 from ..core.registry import PluginRegistry
 from ..core.schedule import (
     MIN_REFRESH_GAP,
     has_night_pause,
     in_night_pause,
+    manual_next,
     pause_end_after,
     rotation_after,
     wake_item,
@@ -52,6 +53,8 @@ class NowStatus:
     has_preview: bool
     pause_label: str | None
     ribbon: "Ribbon"
+    # Cosa mostrerebbe adesso «Aggiorna ora» (il primo tentativo: se non ha nulla da mostrare si passa oltre).
+    manual_next: Entry | None = None
 
 
 def _entry(item: PlaylistItem, registry: PluginRegistry) -> Entry:
@@ -148,31 +151,54 @@ def build_status(
         has_preview=(data_dir / PREVIEW_FILE).is_file(),
         ribbon=day_ribbon(config, state, now),
         pause_label=_pause_label(config),
+        manual_next=_entry(forced, registry) if (forced := manual_next(config, state, now)) else None,
     )
 
 
-def request_refresh(data_dir: Path, now: datetime) -> None:
-    stamp = now.isoformat().encode("ascii")
-    write_atomic(data_dir / REFRESH_REQUEST_FILE, lambda handle: handle.write(stamp))
+def request_refresh(data_dir: Path, now: datetime, item: str | None = None, show: str | None = None) -> None:
+    """Senza `item` si passa al prossimo; con `item` (e `show`) si mostra quell'elemento (e quel contenuto)."""
+    write_request(data_dir, now, item, show)
+
+
+def refresh_refusal(status: NowStatus, now: datetime) -> str | None:
+    """Perché adesso non si può chiedere un aggiornamento; None se si può."""
+    if status.request_pending:
+        return "Aggiornamento già richiesto: il quadretto ci sta lavorando."
+    if status.refresh_available_at is not None:
+        seconds = int((status.refresh_available_at - now).total_seconds()) + 1
+        return f"Il pannello ha appena cambiato immagine: riprova tra {seconds} secondi."
+    return None
 
 
 MINUTES_PER_DAY = 24 * 60
-# Colori delle calamite (classi CSS `m-<nome>`). I moduli già in uso hanno un colore fisso, così aggiungerne uno nuovo non
-# cambia quelli che la famiglia conosce; gli altri prendono i colori restanti nell'ordine alfabetico dei moduli.
+# Calamite: il colore dice la famiglia del modulo, il pittogramma il modulo. Il pannello ha cinque inchiostri utili
+# (oltre a bianco e nero): nove moduli non possono avere un colore ciascuno, quindi i parenti lo condividono (D54).
+# Colori fissi: aggiungere un modulo non cambia quelli che la famiglia conosce (classi CSS `m-<colore>`).
 MAGNET_COLOURS = ("red", "blue", "yellow", "green", "orange")
-FIXED_MAGNETS = {"countdown": "red", "photos": "blue", "weather": "yellow", "board": "green", "today": "orange",
-                 # I cinque colori sono finiti: ricorrenze, frase del giorno e calendario riusano quello del parente più vicino
-                 # (conto alla rovescia, lavagna, data di oggi).
-                 "recurrences": "red", "sun_moon": "yellow", "quotes": "green", "calendar": "orange"}
+MAGNET_FAMILIES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("blue", "Foto", ("photos",)),
+    ("yellow", "Cielo", ("weather", "sun_moon")),
+    ("red", "Ricorrenze e conti", ("countdown", "recurrences")),
+    ("orange", "Calendario e data", ("today", "calendar")),
+    ("green", "Parole", ("board", "quotes")),
+)
+FIXED_MAGNETS = {plugin: colour for colour, _, plugins in MAGNET_FAMILIES for plugin in plugins}
+FAMILY_NAMES = {colour: name for colour, name, _ in MAGNET_FAMILIES}
 
 
 def magnet_colour(plugin_id: str, registry: PluginRegistry) -> str:
+    """Il colore della famiglia; un modulo nuovo senza famiglia prende un colore in base al suo nome."""
     if plugin_id in FIXED_MAGNETS:
         return FIXED_MAGNETS[plugin_id]
-    spare = [colour for colour in MAGNET_COLOURS if colour not in FIXED_MAGNETS.values()] or list(MAGNET_COLOURS)
     others = sorted(name for name in registry.available() if name not in FIXED_MAGNETS)
     position = others.index(plugin_id) if plugin_id in others else len(others)
-    return spare[position % len(spare)]
+    return MAGNET_COLOURS[position % len(MAGNET_COLOURS)]
+
+
+def magnet_family(plugin_id: str) -> str | None:
+    """Il nome della famiglia per la legenda; None per un modulo senza famiglia (si usa il suo nome)."""
+    colour = FIXED_MAGNETS.get(plugin_id)
+    return FAMILY_NAMES[colour] if colour else None
 
 
 @dataclass(frozen=True)

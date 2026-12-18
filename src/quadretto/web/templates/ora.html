@@ -13,7 +13,7 @@
   </figure>
   <div class="adesso">
     {% if status.current %}
-    <span class="mag grande {{ magnet(status.current.item.plugin) }}"></span>
+    <span class="mag grande {{ magnet(status.current.item.plugin) }}">{{ pictogram(status.current.item.plugin) }}</span>
     <div>
       <h1 id="ora-titolo">{{ status.current.name }}</h1>
       <p>Dalle {{ status.shown_at | moment(now) }}{% if status.next_change %} · cambia verso le {{ status.next_change | moment(now) }}{% endif %}</p>
@@ -23,12 +23,13 @@
     {% endif %}
   </div>
   {% if status.last_error %}<p class="avviso errore avviso-in-pagina" role="alert">L'ultimo aggiornamento ha avuto un problema: i dettagli sono nella pagina Sistema.</p>{% endif %}
+  {% set waiting = status.refresh_available_at and not status.request_pending %}
   <form class="azioni" method="post" action="{{ url_for('now.refresh') }}" data-aggiorna data-aggiornato="{{ status.refreshed_at.isoformat() if status.refreshed_at else '' }}"{% if status.request_pending %} data-attesa{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="primario" type="submit"{% if status.request_pending %} disabled{% endif %}>Aggiorna ora</button>
+    <button class="primario" type="submit"{% if status.request_pending or waiting %} disabled{% endif %}{% if waiting %} data-riattiva="{{ status.refresh_available_at.isoformat() }}"{% endif %}>{% if status.manual_next and status.current and status.manual_next.item.id == status.current.item.id %}Ridisegna ora{% elif status.manual_next %}Passa a: {{ status.manual_next.name }}{% else %}Aggiorna ora{% endif %}</button>
     <a class="secondario" href="{{ url_for('photos.index') }}"><svg class="icona-testo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Carica foto</a>
   </form>
-  <p class="nota" data-messaggio role="status">{% if status.request_pending %}Il pannello si sta ridisegnando: ci vogliono circa 50 secondi.{% elif status.refresh_available_at %}Si può aggiornare di nuovo dalle {{ status.refresh_available_at | clock }}.{% else %}Il pannello impiega circa 50 secondi a ridisegnarsi.{% endif %}</p>
+  <p class="nota" data-messaggio role="status">{% if status.request_pending %}Il pannello si sta ridisegnando: ci vogliono circa 50 secondi.{% elif waiting %}<span data-riattiva-nota="Il pannello impiega circa 50 secondi a ridisegnarsi.">Il pannello ha appena cambiato immagine: si può cambiare di nuovo dalle {{ status.refresh_available_at | clock }}.</span>{% else %}Il pannello impiega circa 50 secondi a ridisegnarsi.{% endif %}</p>
 </section>
 
 <div class="contenuto">
@@ -52,7 +53,7 @@
     </div>
     <div class="ore" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
     <ul class="legenda">
-      {% for plugin in ribbon.plugins %}<li><span class="mag {{ magnet(plugin) }}"></span>{{ plugins_by_id[plugin].name if plugin in plugins_by_id else plugin }}</li>{% endfor %}
+      {% for colour, label in legend(ribbon.plugins) %}<li><span class="mag {{ colour }}"></span>{{ label }}</li>{% endfor %}
       {% if status.pause_label %}<li><span class="campione notte"></span>Pausa notturna</li>{% endif %}
       <li><span class="campione adesso"></span>Adesso</li>
     </ul>
@@ -63,7 +64,7 @@
     <ol class="elenco">
       {% for entry in status.upcoming %}
       <li>
-        <span class="mag {{ magnet(entry.item.plugin) }}"></span>
+        <span class="mag {{ magnet(entry.item.plugin) }}">{{ pictogram(entry.item.plugin) }}</span>
         <div class="testo"><strong>{{ entry.name }}</strong><small>{{ entry.item.duration_minutes | duration }}</small></div>
         {% if entry.starts_at %}<span class="ora-prevista">{{ entry.starts_at | moment(now) }}</span>{% endif %}
       </li>

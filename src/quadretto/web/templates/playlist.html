@@ -14,11 +14,15 @@
       {% set info = plugins.get(item.plugin) %}
       {% set name = info.name if info else item.plugin %}
       <li>
-        <span class="mag {{ magnet(item.plugin) }}"></span>
+        <span class="mag {{ magnet(item.plugin) }}">{{ pictogram(item.plugin) }}</span>
         {% set preview = previews[item.id] %}
-        {% if preview.has_image and preview.made_at %}
-        <a class="miniatura-elemento" href="{{ url_for('playlist.item', item_id=item.id) }}" tabindex="-1" aria-hidden="true"><img src="{{ url_for('playlist.preview_image', item_id=item.id, v=preview.made_at.timestamp() | int) }}" width="800" height="480" loading="lazy" alt=""></a>
-        {% endif %}
+        <a class="miniatura-elemento" href="{{ url_for('playlist.item', item_id=item.id) }}" tabindex="-1" aria-hidden="true">
+          {%- if preview.has_image and preview.made_at -%}
+          <img src="{{ url_for('playlist.preview_image', item_id=item.id, v=preview.made_at.timestamp() | int) }}" width="800" height="480" loading="lazy" alt="">
+          {%- else -%}
+          <span class="senza-anteprima">{{ pictogram(item.plugin) }}</span>
+          {%- endif -%}
+        </a>
         <div class="testo">
           <strong><a href="{{ url_for('playlist.item', item_id=item.id) }}">{{ name }}</a></strong>
           <small>{{ item.duration_minutes | duration }}{% if item.id == config.wake_item %} · al risveglio{% endif %}{% if not item.enabled %} · <span class="etichetta-stato">spento</span>{% endif %}</small>
@@ -65,16 +69,6 @@
         </select>
         <p class="aiuto">È il primo che compare alla fine della pausa notturna. Resta per la sua durata, poi la rotazione continua da lì. Senza pausa notturna non ha effetto.</p>
       </div>
-      <button class="primario" type="submit">Salva</button>
-    </form>
-  </section>
-
-  <section class="sezione" aria-labelledby="pannello-titolo">
-    <h2 id="pannello-titolo">Regolazioni del pannello</h2>
-    <form class="modulo" method="post" action="{{ url_for('playlist.panel') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      {% for field in display_fields %}{{ field_input(field, config.display | attr(field.key)) }}{% endfor %}
-      <p class="nota">Si vedono al prossimo cambio di immagine.</p>
       <button class="primario" type="submit">Salva</button>
     </form>
   </section>

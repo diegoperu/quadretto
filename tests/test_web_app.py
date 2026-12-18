@@ -363,7 +363,7 @@ class PlaylistPagesTest(WebTestCase):
     def test_general_and_panel_settings(self):
         self.post("/playlist/generale", {"order": "random", "pausa_enabled": "1",
                                          "pausa_start": "22:30", "pausa_end": "06:45"})
-        self.post("/playlist/pannello", {"saturation": "0,6", "color": "1.5", "contrast": "1.4",
+        self.post("/sistema/pannello", {"saturation": "0,6", "color": "1.5", "contrast": "1.4",
                                          "brightness": "1.1", "sharpness": "1.2"})
         config = self.config()
         self.assertEqual(config.order, "random")
@@ -664,3 +664,148 @@ class TextFieldPageTest(WebTestCase):
         self.assertEqual(item.settings["text"], "Latte\nUova")
         self.assertEqual(item.settings["until"], "2030-05-01")
         self.assertIn("Latte\nUova", self.get(f"/playlist/{item_id}").get_data(as_text=True))
+
+
+class ShowNowTest(WebTestCase):
+    """D53: «Mostrala adesso» dopo il caricamento e pulsante di «Ora» con il nome di ciò che fa."""
+
+    def setUp(self):
+        super().setUp()
+        self.login()
+
+    def request_file(self):
+        return self.data / "refresh-request"
+
+    def upload_one(self):
+        return PhotoPagesTest.upload(self, jpeg_bytes(), json_answer=True).get_json()["added"][0]
+
+    def test_upload_without_script_comes_back_with_the_new_photo(self):
+        response = PhotoPagesTest.upload(self, jpeg_bytes())
+        self.assertEqual(response.status_code, 303)
+        self.assertRegex(response.headers["Location"], r"/foto\?nuova=[0-9]{20}-[0-9a-f]{8}$")
+
+    def test_new_photo_notice_and_show_now(self):
+        photo_id = self.upload_one()
+        page = self.get(f"/foto?nuova={photo_id}").get_data(as_text=True)
+        self.assertIn("Mostrala adesso", page)
+        self.assertNotIn("Mostrala adesso", self.get("/foto?nuova=../../x").get_data(as_text=True))
+        response = self.post(f"/foto/{photo_id}/mostra")
+        self.assertEqual(response.status_code, 303)
+        self.assertTrue(response.headers["Location"].endswith("/"))
+        written = json.loads(self.request_file().read_text(encoding="ascii"))
+        self.assertEqual((written["item"], written["show"]), ("foto", photo_id))
+        # Con una richiesta in corso il pulsante è spento e non si scrive nulla di nuovo.
+        self.assertIn("già richiesto", self.get(f"/foto?nuova={photo_id}").get_data(as_text=True))
+        self.post(f"/foto/{photo_id}/mostra")
+        self.assertEqual(json.loads(self.request_file().read_text(encoding="ascii"))["at"], written["at"])
+
+    def test_show_now_waits_for_the_panel(self):
+        photo_id = self.upload_one()
+        save_state(self.data / "state.json", State(current_item="capodanno", shown_at=NOW - timedelta(seconds=60),
+                                                   refreshed_at=NOW - timedelta(seconds=60)))
+        page = self.get(f"/foto?nuova={photo_id}").get_data(as_text=True)
+        self.assertRegex(page, r'<button class="primario" type="submit" disabled data-riattiva="2026-12-11T14:42:00')
+        self.post(f"/foto/{photo_id}/mostra")
+        self.assertFalse(self.request_file().exists())
+
+    def test_without_an_active_photos_item(self):
+        photo_id = self.upload_one()
+        self.post("/playlist/foto", {"duration_minutes": "60", "s_order": "random"})  # «Attivo» tolto
+        page = self.get(f"/foto?nuova={photo_id}").get_data(as_text=True)
+        self.assertNotIn("Mostrala adesso", page)
+        self.assertIn("Vai alla playlist", page)
+        self.post(f"/foto/{photo_id}/mostra")
+        self.assertFalse(self.request_file().exists())
+
+    def test_unknown_photo_and_csrf(self):
+        self.assertEqual(self.post("/foto/20261211000000000000-0000000a/mostra").status_code, 404)
+        self.assertEqual(self.post("/foto/..%2F..%2Fx/mostra").status_code, 404)
+        photo_id = self.upload_one()
+        self.assertEqual(self.post(f"/foto/{photo_id}/mostra", csrf=False).status_code, 400)
+        self.assertFalse(self.request_file().exists())
+
+    def test_refresh_button_says_what_it_does(self):
+        save_state(self.data / "state.json", State(current_item="foto", shown_at=NOW - timedelta(minutes=8),
+                                                   refreshed_at=NOW - timedelta(minutes=8)))
+        self.assertIn("Passa a: Conto alla rovescia", self.get("/").get_data(as_text=True))
+        save_state(self.data / "state.json", State(current_item="foto", shown_at=NOW - timedelta(seconds=30),
+                                                   refreshed_at=NOW - timedelta(seconds=30)))
+        page = self.get("/").get_data(as_text=True)
+        self.assertRegex(page, r'disabled data-riattiva="2026-12-11T14:42:30')
+        self.assertIn("si può cambiare di nuovo dalle 14:42", page)
+
+
+class RemoveItemTest(WebTestCase):
+    """F3: togliere un elemento chiede conferma e dice cosa si perde."""
+
+    def setUp(self):
+        super().setUp()
+        self.login()
+
+    def test_item_page_links_to_a_confirmation(self):
+        page = self.get("/playlist/capodanno").get_data(as_text=True)
+        self.assertNotIn('action="/playlist/capodanno/elimina"', page)
+        self.assertIn('href="/playlist/capodanno/elimina"', page)
+        confirm = self.get("/playlist/capodanno/elimina").get_data(as_text=True)
+        self.assertIn("Togliere «Conto alla rovescia", confirm)
+        self.assertIn('action="/playlist/capodanno/elimina"', confirm)
+        self.assertEqual(self.get("/playlist/non-esiste/elimina").status_code, 404)
+        self.assertEqual(len(load_config(self.data / "settings.json").items), 2)
+
+    def test_confirmation_lists_what_is_lost(self):
+        self.post("/playlist/aggiungi", {"plugin": "recurrences"})
+        item_id = next(i.id for i in load_config(self.data / "settings.json").items if i.plugin == "recurrences")
+        from quadretto.core.config import update_config
+        from dataclasses import replace
+
+        def birthdays(config):
+            items = tuple(replace(i, settings={**i.settings, "entries": [
+                {"kind": "birthday", "name": "<b>Ada</b>", "day": 14, "month": "3", "year": ""}]})
+                          if i.id == item_id else i for i in config.items)
+            return replace(config, items=items)
+
+        update_config(self.data / "settings.json", birthdays)
+        page = self.get(f"/playlist/{item_id}/elimina").get_data(as_text=True)
+        self.assertRegex(page, r": 1 voce</li>")
+        self.assertNotIn("<b>Ada</b>", page)
+
+    def test_photos_item_explains_that_photos_stay(self):
+        self.assertIn("Le foto caricate restano", self.get("/playlist/foto/elimina").get_data(as_text=True))
+
+
+class PanelSettingsPlaceTest(WebTestCase):
+    """F7: le regolazioni del pannello stanno in Sistema."""
+
+    def setUp(self):
+        super().setUp()
+        self.login()
+
+    def test_panel_settings_moved_to_system(self):
+        self.assertNotIn("Regolazioni del pannello", self.get("/playlist").get_data(as_text=True))
+        self.assertIn("Regolazioni del pannello", self.get("/sistema").get_data(as_text=True))
+        self.assertEqual(self.post("/playlist/pannello", {"saturation": "0,7"}).status_code, 404)
+        response = self.post("/sistema/pannello", {"saturation": "9", "color": "1.5", "contrast": "1.4",
+                                                   "brightness": "1.1", "sharpness": "1.2"})
+        self.assertTrue(response.headers["Location"].endswith("/sistema"))
+        self.assertEqual(load_config(self.data / "settings.json").display.saturation, 0.5)
+
+
+class MagnetPageTest(WebTestCase):
+    """F1: calamite con pittogramma, legenda per famiglie, miniatura sempre presente."""
+
+    def setUp(self):
+        super().setUp()
+        self.login()
+
+    def test_pictograms_and_empty_thumbnail_slot(self):
+        page = self.get("/playlist").get_data(as_text=True)
+        self.assertEqual(page.count('class="miniatura-elemento"'), 2)
+        self.assertIn('<span class="senza-anteprima"><svg class="pitto"', page)
+        self.assertRegex(page, r'<span class="mag m-blue"><svg class="pitto"')
+
+    def test_legend_groups_by_family(self):
+        from quadretto.web.templating import legend
+
+        with self.app.test_request_context():
+            self.assertEqual(legend(("weather", "sun_moon", "photos", "countdown", "recurrences")),
+                             [("m-yellow", "Cielo"), ("m-blue", "Foto"), ("m-red", "Ricorrenze e conti")])

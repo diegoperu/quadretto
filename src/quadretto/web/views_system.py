@@ -1,13 +1,17 @@
-"""Pagina "Sistema": stato del dispositivo, impronta del certificato, password, sessioni, tema."""
+"""Pagina "Sistema": stato del dispositivo, regolazioni del pannello, impronta del certificato, password, sessioni,
+tema."""
 
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
+from ..core.config import DISPLAY_FIELDS, DisplaySettings
 from .app import clear_session_cookie
 from .auth import PasswordError, check_new_password
+from .forms import read_fields
 from .services import services
 from .system_info import collect
 from .views_auth import client_address, start_session, wait_message
@@ -35,12 +39,25 @@ def index():
         photo_count=len(app_services.photos.ids()),
         session_count=app_services.sessions.count(),
         themes=THEMES,
+        config=app_services.settings.load(),
+        display_fields=DISPLAY_FIELDS,
     )
 
 
 def _back(message: str, category: str):
     flash(message, category)
     return redirect(url_for("system.index"), code=303)
+
+
+@blueprint.post("/sistema/pannello")
+def panel():
+    values, errors = read_fields(DISPLAY_FIELDS, request.form)
+    if errors:
+        for message in errors.values():
+            flash(message, "errore")
+        return redirect(url_for("system.index"), code=303)
+    services().settings.update(lambda config: replace(config, display=DisplaySettings(**values)))
+    return _back("Regolazioni del pannello salvate. Si vedranno al prossimo cambio di immagine.", "ok")
 
 
 @blueprint.post("/sistema/password")

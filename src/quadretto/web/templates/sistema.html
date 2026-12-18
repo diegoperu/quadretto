@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% from "_campi.html" import field_input %}
 {% block title %}Sistema{% endblock %}
 {% block content %}
 <section class="smalto" aria-labelledby="sistema-titolo">
   <h1 id="sistema-titolo">Sistema</h1>
-  <p class="sotto">Stato del quadretto, sicurezza e aspetto dell'interfaccia.</p>
+  <p class="sotto">Stato del quadretto, colori del pannello, sicurezza e aspetto dell'interfaccia.</p>
 </section>
 <div class="contenuto modulo-largo">
   <section class="sezione" aria-labelledby="stato-titolo">
@@ -20,6 +21,15 @@
     </dl>
   </section>
 
+  <section class="sezione" aria-labelledby="pannello-titolo">
+    <h2 id="pannello-titolo">Regolazioni del pannello</h2>
+    <form class="modulo" method="post" action="{{ url_for('system.panel') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for field in display_fields %}{{ field_input(field, config.display | attr(field.key)) }}{% endfor %}
+      <p class="nota">Valgono per tutto ciò che va sul pannello e si vedono al prossimo cambio di immagine.</p>
+      <button class="primario" type="submit">Salva</button>
+    </form>
+  </section>
   <section class="sezione" aria-labelledby="tema-titolo">
     <h2 id="tema-titolo">Tema</h2>
     <form class="modulo" method="post" action="{{ url_for('system.theme') }}">
