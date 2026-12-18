@@ -1,5 +1,11 @@
 # Quadretto
 
+[![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![HTML5 + Jinja](https://img.shields.io/badge/HTML5-Jinja-E34F26?logo=html5&logoColor=white)](https://jinja.palletsprojects.com/)
+[![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
+[![Bash](https://img.shields.io/badge/Bash-4EAA25?logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
+
 **[Italiano](#italiano) · [English](#english)**
 
 <p align="center">
