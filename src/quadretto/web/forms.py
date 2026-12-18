@@ -17,6 +17,8 @@ _INTEGER = re.compile(r"-?[0-9]{1,9}")
 _DECIMAL = re.compile(r"-?[0-9]{1,6}(?:[.,][0-9]{1,4})?")
 MAX_RAW_LENGTH = 1000
 CHECKED = "1"
+# Accanto a un campo riservato: la casella "togli il valore salvato".
+CLEAR_SUFFIX = "__togli"
 
 
 def input_name(prefix: str, field: Field) -> str:
@@ -55,6 +57,12 @@ def read_fields(
     for field in fields:
         if field.type == "list":
             continue  # gli elenchi si modificano riga per riga (views_lists)
+        if field.type == "secret":
+            # Il valore salvato non si rimostra mai: un campo vuoto lo lascia com'è, solo la casella lo toglie.
+            if not form.get(input_name(prefix, field), "").strip():
+                if form.get(input_name(prefix, field) + CLEAR_SUFFIX) == CHECKED:
+                    values[field.key] = ""
+                continue
         try:
             values[field.key] = field.validate(_convert(field, form.get(input_name(prefix, field))))
         except SettingsError as error:
@@ -68,4 +76,6 @@ def display_value(field: Field, value: Any) -> str:
         return f"{value:g}"
     if field.type == "bool":
         return CHECKED if value else ""
+    if field.type == "secret":
+        return ""  # per costruzione: nessun modulo contiene un valore riservato
     return str(value)

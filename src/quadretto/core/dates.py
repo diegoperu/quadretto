@@ -17,3 +17,10 @@ def day_month(day: dt.date) -> str:
 
 def long_date(day: dt.date) -> str:
     return f"{day_month(day)} {day.year}"
+
+
+WEEKDAYS = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
+
+
+def weekday_name(day: dt.date) -> str:
+    return WEEKDAYS[day.weekday()]

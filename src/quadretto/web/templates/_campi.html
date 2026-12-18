@@ -21,6 +21,12 @@
   {% if field.optional %}<p class="aiuto">Se la lasci vuota non c'è scadenza.</p>{% endif %}
   {% elif field.type == 'time' %}
   <input id="{{ name }}" name="{{ name }}" type="time" value="{{ value }}" required>
+  {% elif field.type == 'secret' %}
+  {# Mai il valore nel modulo: solo se c'è o no. Vuoto = resta quello salvato. Non "password": il browser proporrebbe
+     di salvarlo al posto della password di accesso al quadretto. #}
+  <input id="{{ name }}" name="{{ name }}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="{{ field.max_length }}" value="" placeholder="{% if value %}Già impostato: scrivi qui per cambiarlo{% else %}Incolla qui il valore{% endif %}">
+  <p class="aiuto">{% if value %}Il valore è salvato e non viene mostrato.{% else %}Non ancora impostato.{% endif %}</p>
+  {% if value %}<label class="casella"><input type="checkbox" name="{{ name }}__togli" value="1"> Togli il valore salvato</label>{% endif %}
   {% elif field.type == 'text' %}
   <textarea id="{{ name }}" name="{{ name }}" rows="6" maxlength="{{ field.max_length }}">{{ value }}</textarea>
   <p class="aiuto">Al massimo {{ field.max_length }} caratteri e 10 righe.</p>

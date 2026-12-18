@@ -69,6 +69,14 @@ def _string(field: Field, value: Any) -> str:
     return value
 
 
+def _secret(field: Field, value: Any) -> str:
+    """Un valore riservato (es. l'indirizzo segreto di un calendario): validato come testo, ma la web non lo rimostra.
+
+    Il messaggio d'errore non contiene mai il valore. Vuoto = non ancora impostato.
+    """
+    return _string(field, value)
+
+
 def _text(field: Field, value: Any) -> str:
     """Testo su più righe: solo "\\n" come a capo (mai "\\r"), al massimo MAX_TEXT_LINES righe."""
     if not isinstance(value, str):
@@ -150,6 +158,7 @@ def _list(field: Field, value: Any) -> list[dict[str, Any]]:
 _VALIDATORS: dict[str, Callable[[Field, Any], Any]] = {
     "list": _list,
     "string": _string,
+    "secret": _secret,
     "text": _text,
     "int": _integer,
     "float": _decimal,
@@ -165,6 +174,7 @@ _OPTIONAL_KEYS = {"choice": {"choice_labels"}, "date": {"optional"}, "int": {"op
 _EXTRA_KEYS = {
     "list": {"fields", "max_items"},
     "string": {"max_length"},
+    "secret": {"max_length"},
     "text": {"max_length"},
     "int": {"minimum", "maximum"},
     "float": {"minimum", "maximum"},

@@ -1,0 +1,21 @@
+{
+  "id": "calendar",
+  "name": "Calendario",
+  "version": "1.0.0",
+  "description": "L'agenda dei prossimi giorni, letta da un calendario di Google, iCloud o Outlook tramite il suo indirizzo segreto. Oggi in evidenza; gli eventi riservati non compaiono mai.",
+  "photographic": false,
+  "settings": [
+    {"key": "name", "type": "string", "label": "Nome del calendario", "default": "Calendario", "max_length": 30},
+    {"key": "url", "type": "secret", "label": "Indirizzo segreto del calendario", "default": "", "max_length": 500},
+    {"key": "days", "type": "int", "label": "Quanti giorni mostrare", "default": 7, "minimum": 1, "maximum": 14},
+    {"key": "show_titles", "type": "bool", "label": "Mostra i titoli degli eventi", "default": true},
+    {
+      "key": "colour",
+      "type": "choice",
+      "label": "Colore",
+      "default": "blue",
+      "choices": ["red", "blue", "green", "orange", "black"],
+      "choice_labels": ["Rosso", "Blu", "Verde", "Arancione", "Nero"]
+    }
+  ]
+}

@@ -206,6 +206,13 @@ gpiodevice==0.1.0 ; sys_platform == 'linux' \
     --hash=sha256:4d1716ebed3068dd233e9851612773cbdf7a194289b8ea0aaf712f2fe90b1adb \
     --hash=sha256:823185e2230aba7a015f00b9f8045840f8f9253d2d58c76950065f446eb417b2
     # via inky
+icalendar==7.3.3 \
+    --hash=sha256:816a74360ad679c93d2c1db00a44d30cef490f4c3d8d62e4d0e40bd5d1cd5082 \
+    --hash=sha256:8bc797aab033668a20228951b8106f01cdc5f4ceb44f48df9f3a303c5ad4a278
+    # via
+    #   -r requirements.in
+    #   recurring-ical-events
+    #   x-wr-timezone
 inky==2.7.1 ; sys_platform == 'linux' \
     --hash=sha256:95a6a0c21c17d1106f3d53c812c8e36d477d4ae648848f9f9e8f11c198eed0ed \
     --hash=sha256:965e71fcddbbaa8f4d03a161ea09ade0b726a6c610e6c7b2263e7d22681cf366
@@ -536,10 +543,28 @@ pycparser==3.12 ; implementation_name != 'PyPy' \
     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e \
     --hash=sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6
     # via cffi
+python-dateutil==4.0.0 \
+    --hash=sha256:a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c \
+    --hash=sha256:d7295ff14fdc0f92f662100bfb6c551d160ca090f2939f1ec5b9794265c03f06
+    # via
+    #   icalendar
+    #   recurring-ical-events
+recurring-ical-events==3.10.3 \
+    --hash=sha256:5f6cb2d464004ba990daae725e7557f6a81c0efdc7108171ca580541c57133f1 \
+    --hash=sha256:ba9223127b297511c374319339bcefc2c06cb1840a58b56c309cc7a7c17cb52a
+    # via -r requirements.in
 smbus2==0.6.1 ; sys_platform == 'linux' \
     --hash=sha256:2b043372abf8f6029a632c3aab36b641c5d5872b1cbad599fc68e17ac4fd90a5 \
     --hash=sha256:650feeb27ca0ed58b07db4c10201c2a662c41305b7bf6e5fab9d888056f48180
     # via inky
+tzdata==2026.6 \
+    --hash=sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec \
+    --hash=sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d
+    # via
+    #   icalendar
+    #   python-dateutil
+    #   recurring-ical-events
+    #   x-wr-timezone
 waitress==3.0.2 \
     --hash=sha256:682aaaf2af0c44ada4abfb70ded36393f0e307f4ab9456a215ce0020baefc31f \
     --hash=sha256:c56d67fd6e87c2ee598b76abdd4e96cfad1f24cacdea5078d382b1f9d7b5ed2e
@@ -552,6 +577,10 @@ wtforms==3.3.2 \
     --hash=sha256:2fac992f39102d6268b06e05cdbdf37a7e9b9a4e103916d2dff1d09a080b531d \
     --hash=sha256:49bb51d10b7832d497e758736da4d56f7d129a015db24756f36f28992f175404
     # via flask-wtf
+x-wr-timezone==3.0.0 \
+    --hash=sha256:6b8cadcda5b81735af7895ba8e07ccfe4463fe0da00cb4e68331c87b77cd86a7 \
+    --hash=sha256:f3a81e02747520d2a02268be32db9757d8ee1c23433dc1b56e58f57aa1257e50
+    # via recurring-ical-events
 
 # The following packages were excluded from the output:
 # spidev

@@ -204,10 +204,13 @@ def item(item_id: str):
     settings, setting_errors = read_fields(info.fields, request.form, PLUGIN_PREFIX)
     errors.update(setting_errors)
     list_keys = [field.key for field in info.fields if field.type == "list"]
+    secret_keys = [field.key for field in info.fields if field.type == "secret"]
 
     def with_lists(old: PlaylistItem) -> dict:
-        """Questo modulo non contiene gli elenchi: restano quelli salvati."""
-        return {**settings, **{key: old.settings[key] for key in list_keys if key in old.settings}}
+        """Questo modulo non contiene gli elenchi: restano quelli salvati. Così i valori riservati lasciati vuoti."""
+        kept = {key: old.settings[key] for key in list_keys if key in old.settings}
+        kept.update({key: old.settings[key] for key in secret_keys if key not in settings and key in old.settings})
+        return {**settings, **kept}
 
     if not errors:
         plugin, today = app_services.registry.create(info.id), app_services.now().date()
